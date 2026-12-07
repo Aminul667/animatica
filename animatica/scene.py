@@ -12,7 +12,7 @@ import os
 import bpy
 from mathutils import Vector
 
-from . import config, effects, fingerprint, render, report
+from . import config, declutter, effects, fingerprint, render, report
 from .geometry import empty, link
 from .keys import key
 from .theme import DEFAULT, rgba
@@ -26,6 +26,8 @@ class Camera:
     theta: angle around Z (-90 = from the front, looking along +Y); phi: down from straight above
     (90 = eye level). Perspective uses lens (mm); orthographic uses width (visible world units)."""
 
+    PARAMS = ("theta", "phi", "distance", "target", "lens", "width")
+
     def __init__(self, scene):
         self.scene = scene
         self.rig = empty("CameraRig")
@@ -35,19 +37,59 @@ class Camera:
         self.obj.data.sensor_width = 36
         self.obj["persp"] = 1          # read by drivers that keep 3D text evenly sized
         scene.bscene.camera = self.obj
-        self.state = dict(theta=-90.0, phi=90.0, distance=50.0, target=(0.0, 0.0, 0.0), lens=50.0,
-                          width=14.2, ortho=True)
+        self.initial = dict(theta=-90.0, phi=90.0, distance=50.0, target=(0.0, 0.0, 0.0), lens=50.0,
+                            width=14.2)
+        self.ortho = True
+        # the camera's timeline: (f0, f1, ease, param, kind, value), kind "to" (go to value) or
+        # "by" (add value, e.g. an orbit). Moves on different settings combine, orbits add up, and a
+        # later "to" on a setting takes over from wherever that setting is when it starts.
+        # Turned into keyframes by finish().
+        self.moves = []
 
     target = property(lambda self: self.rig)     # the empty the camera looks at
 
-    # ------------------------------------------------------------ keyed state
+    # ------------------------------------------------------------ timeline
     def _set_type(self, ortho):
-        self.state["ortho"] = ortho
+        self.ortho = ortho
         self.obj.data.type = "ORTHO" if ortho else "PERSP"
         self.obj["persp"] = 0 if ortho else 1
 
+    def move(self, f0, f1, ease="smooth", to=None, by=None):
+        """Schedule a change: to = {setting: value}, by = {setting: amount added}."""
+        for kind, d in (("to", to or {}), ("by", by or {})):
+            for k, v in d.items():
+                if k not in self.PARAMS:
+                    raise ValueError(f"unknown camera setting {k!r}")
+                v = tuple(float(c) for c in v) if k == "target" else float(v)
+                self.moves.append((f0, f1, ease, k, kind, v))
+
+    def _value(self, param, t):
+        segs = sorted((m for m in self.moves if m[3] == param), key=lambda m: m[0])
+        v = self.initial[param]
+        # walk the moves in start order: a "to" restarts from the value at its start, a "by" adds
+        def at(i, t):
+            if i < 0:
+                return self.initial[param]
+            f0, f1, ease, _, kind, val = segs[i]
+            if kind == "to":
+                if t < f0:
+                    return at(i - 1, t)
+                return _lerp(at(i - 1, f0), val, _progress(f0, f1, ease, t))
+            return _add(at(i - 1, t), val, _progress(f0, f1, ease, t))
+        return at(len(segs) - 1, t) if segs else v
+
+    def state_at(self, frame):
+        """Camera settings at a frame, from everything scheduled so far."""
+        st = {k: self._value(k, frame) for k in self.PARAMS}
+        st["ortho"] = self.ortho
+        return st
+
+    @property
+    def state(self):
+        return self.state_at(self.scene.frame())
+
     def _key(self, frame, ease="step", state=None):
-        st = state or self.state
+        st = state or self.state_at(frame)
         key(self.rig, "location", frame, Vector(st["target"]), ease)
         key(self.rig, "rotation_euler", frame,
             Vector((math.radians(st["phi"]), 0.0, math.radians(st["theta"] + 90))), ease)
@@ -55,23 +97,46 @@ class Camera:
         key(self.obj.data, "lens", frame, st["lens"], ease)
         key(self.obj.data, "ortho_scale", frame, st["width"], ease)
 
+    def finish(self):
+        """Write the timeline as keyframes. A move alone gets two keys (easy to edit in Blender);
+        where moves overlap, every frame is keyed so they combine exactly."""
+        self._key(1)
+        spans = sorted((m[0], m[1], m[2]) for m in self.moves)
+        groups = []                                    # [start, end, eases]
+        for f0, f1, ease in spans:
+            if groups and f0 < groups[-1][1]:
+                g = groups[-1]
+                g[1] = max(g[1], f1)
+                g[2].add((f0, f1, ease))
+            else:
+                groups.append([f0, f1, {(f0, f1, ease)}])
+        for f0, f1, moves in groups:
+            if len(moves) == 1 or f1 == f0:
+                ease = next(iter(moves))[2]
+                self._key(f0, "step" if f1 == f0 else ease)
+            else:
+                for f in range(f0, f1):
+                    self._key(f, "linear")
+            self._key(f1, "step")
+
     # ------------------------------------------------------------ setups (instant, at the current time)
     def flat(self, center=(0, 0), width=14.2):
         """2D view: orthographic, looking at the XZ plane. width = visible width in world units."""
         cx, cz = center
         self._set_type(True)
-        self.state.update(theta=-90.0, phi=90.0, distance=50.0, target=(cx, 0.0, cz), width=width)
-        self._key(self.scene.frame())
+        f = self.scene.frame()
+        self.move(f, f, "step", to=dict(theta=-90.0, phi=90.0, distance=50.0, target=(cx, 0.0, cz),
+                                        width=width))
         return self
 
     def orbit(self, theta=-60, phi=65, distance=12, target=(0, 0, 0), lens=50, ortho=False, width=None):
         """3D view from angles around target. ortho=True: no perspective (width = visible width)."""
         self._set_type(ortho)
-        self.state.update(theta=float(theta), phi=float(phi), distance=float(distance),
-                          target=tuple(target), lens=float(lens))
+        f = self.scene.frame()
+        to = dict(theta=theta, phi=phi, distance=distance, target=target, lens=lens)
         if width:
-            self.state["width"] = float(width)
-        self._key(self.scene.frame())
+            to["width"] = width
+        self.move(f, f, "step", to=to)
         return self
 
     def frame(self, *mobs, theta=None, phi=None, lens=None, ortho=None, margin=0.08):
@@ -82,12 +147,12 @@ class Camera:
             ortho = False
         if ortho is not None:
             self._set_type(ortho)
-        st = self.state
-        for k, v in (("theta", theta), ("phi", phi), ("lens", lens)):
-            if v is not None:
-                st[k] = float(v)
-        st.update(self.fit(mobs, st, margin))
-        self._key(self.scene.frame())
+        f = self.scene.frame()
+        st = self.state_at(f)
+        to = {k: v for k, v in (("theta", theta), ("phi", phi), ("lens", lens)) if v is not None}
+        st.update({k: float(v) for k, v in to.items()})
+        to.update(self.fit(mobs, st, margin))
+        self.move(f, f, "step", to=to)
         return self
 
     # ------------------------------------------------------------ framing maths
@@ -125,6 +190,31 @@ class Camera:
             sy = [y / (d - z) for x, y, z in rel]
             c = c + right * (max(sx) + min(sx)) / 2 * d + up * (max(sy) + min(sy)) / 2 * d
         return dict(target=tuple(c), distance=d)
+
+
+def _progress(f0, f1, ease, t):
+    if t >= f1:
+        return 1.0
+    if t < f0:
+        return 0.0
+    x = (t - f0) / (f1 - f0)
+    if ease == "linear":
+        return x
+    if ease == "step":
+        return 0.0
+    return x * x * (3 - 2 * x)
+
+
+def _lerp(a, b, p):
+    if isinstance(a, tuple):
+        return tuple(x + (y - x) * p for x, y in zip(a, b))
+    return a + (b - a) * p
+
+
+def _add(a, d, p):
+    if isinstance(a, tuple):
+        return tuple(x + y * p for x, y in zip(a, d))
+    return a + d * p
 
 
 def _world(o):
@@ -231,6 +321,8 @@ class Scene:
         """Construct the scene and set the frame range. In Blender's Scripting tab, end your
         script with  MyScene().build()  to (re)build it live."""
         self.construct()
+        self.camera.finish()
+        declutter.run(self)
         effects.finish(self)
         s = self.bscene
         s.frame_start, s.frame_end = 1, max(2, self.frame(max(self.t, self.t_end)))

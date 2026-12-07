@@ -63,10 +63,12 @@ class Mob:
         self.root.rotation_euler = r
         return self
 
-    def face_camera(self, camera, even_size=True):
+    def face_camera(self, camera, even_size=True, priority=None):
         """Keep facing the camera (labels in 3D). camera: a Scene's Camera or the camera object.
         even_size: under perspective, scale with distance from the camera so near and far text
-        look the same size (it still grows and shrinks with zooming, like the rest of the scene)."""
+        look the same size (it still grows and shrinks with zooming, like the rest of the scene).
+        priority: let the scene move this text out of the way when it would overlap other text
+        on screen (higher wins; see declutter.py)."""
         cam = getattr(camera, "obj", camera)
         c = self.root.constraints.new("TRACK_TO")
         c.target = cam
@@ -76,6 +78,7 @@ class Mob:
             # scale a child "size" empty, never the root: a driver that reads the root's own
             # position to set the root's own scale would be a dependency loop
             size = empty(self.name + "Size")
+            self.root["show"] = 1.0              # shrinks the text away when keyed to 0 (declutter)
             size.parent = self.root
             for o in self.parts:
                 if o.parent == self.root:
@@ -90,7 +93,13 @@ class Mob:
                 v = drv.variables.new()
                 v.name, v.type = "p", "SINGLE_PROP"
                 v.targets[0].id_type, v.targets[0].id, v.targets[0].data_path = "OBJECT", cam, '["persp"]'
-                drv.expression = "d / r if p else 1"
+                v = drv.variables.new()
+                v.name, v.type = "s", "SINGLE_PROP"
+                v.targets[0].id_type, v.targets[0].id, v.targets[0].data_path = "OBJECT", self.root, '["show"]'
+                drv.expression = "(d / r if p else 1) * s"
+            if priority is not None:
+                from . import declutter
+                declutter.mark(self, size, priority)
         return self
 
     # ------------------------------------------------------------ keyed state (used by animations)

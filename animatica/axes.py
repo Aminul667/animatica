@@ -93,7 +93,7 @@ class Axes(Mob):
                                 color=number_color or theme.number_color or self.axis_colors[i], theme=theme)
                         n.root.location = c + self._number_offset(i, n)
                         if camera and self.dims == 3:
-                            n.face_camera(camera)
+                            n.face_camera(camera, priority=1)
                         self.adopt(n)
                         self.numbers.append((n, frac))
                 t += step
@@ -106,7 +106,7 @@ class Axes(Mob):
                       size_by="line")
             lab.root.location = Vector(self.c2l(*p)) + self._label_offset(i, lab)
             if camera and self.dims == 3:
-                lab.face_camera(camera)
+                lab.face_camera(camera, priority=3)
             self.adopt(lab)
             self.labels.append(lab)
         self.floor = None

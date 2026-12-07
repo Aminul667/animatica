@@ -130,6 +130,8 @@ class Tex(Mob):
         mid = (lo + hi) / 2
         self.glyphs, self.glyph_mats = [], []
         self.signatures = [_signature(g) for g in glyphs]       # measured while still evaluated
+        self.dims = [(g.dimensions.x, g.dimensions.y) for g in glyphs]   # symbol sizes, local units
+        self.line = _line_height(theme.tex_preamble)            # font size (line height), local units
         for i, g in enumerate(glyphs):
             g.location -= mid
             _center_origin(g)

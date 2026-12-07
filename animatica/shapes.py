@@ -27,7 +27,7 @@ def _label(owner, text, anchor, clearance, direction, color, theme, size, camera
     off = Vector((dx * (clearance + t.width / 2), 0, dz * (clearance + t.height / 2)))
     t.root.location = Vector(anchor) + off
     if camera is not None and not flat:
-        t.face_camera(camera)
+        t.face_camera(camera, priority=2)
     owner.adopt(t)
     return t
 

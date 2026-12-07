@@ -1,5 +1,6 @@
 """Animations: each writes keyframes between two frames when the scene plays it.
 New ones get added here when a video needs them."""
+import math
 import bpy
 from mathutils import Vector
 
@@ -68,23 +69,26 @@ class MoveCamera(Animation):
         self.change = dict(theta=theta, phi=phi, distance=distance, target=target, lens=lens, width=width)
         self.frame_mobs, self.margin = frame, margin
 
-    def _end_state(self, cam):
-        st = dict(cam.state)
-        st.update({k: (tuple(v) if k == "target" else float(v)) for k, v in self.change.items() if v is not None})
-        if self.frame_mobs:
-            st.update(cam.fit(self.frame_mobs, st, self.margin))
-        return st
+    def _by(self):
+        return {}
 
     def apply(self, scene, f0, f1):
         cam = scene.camera
-        end = self._end_state(cam)
-        cam._key(f0, self.ease)
-        cam._key(f1, self.ease, end)
-        cam.state = end
+        to = {k: v for k, v in self.change.items() if v is not None}
+        by = self._by()
+        if self.frame_mobs:
+            st = cam.state_at(f1)                         # where the camera will be, with these changes
+            st.update({k: (tuple(v) if k == "target" else float(v)) for k, v in to.items()})
+            for k, v in by.items():
+                st[k] += v
+            to.update(cam.fit(self.frame_mobs, st, self.margin))
+        cam.move(f0, f1, self.ease, to=to, by=by)
 
 
 class OrbitCamera(MoveCamera):
     """Turn the camera around its target by `degrees` (positive = counter-clockwise seen from above).
+    Orbits add to whatever else the camera is doing, so a slow background spin can run under
+    other camera moves.
         self.play(OrbitCamera(90), duration=4)
         self.play(OrbitCamera(360, ease="linear"), duration=20, background=True)   # slow ambient spin"""
 
@@ -92,9 +96,8 @@ class OrbitCamera(MoveCamera):
         super().__init__(phi=phi, **kw)
         self.degrees = degrees
 
-    def _end_state(self, cam):
-        self.change["theta"] = cam.state["theta"] + self.degrees
-        return super()._end_state(cam)
+    def _by(self):
+        return {"theta": self.degrees}
 
 
 # ---------------------------------------------------------------- equations
@@ -197,24 +200,86 @@ class Write(Animation):
         tex._alpha = 1.0
 
 
-def _match(sa, sb):
-    """Pairs (i, j) of the same symbol in two glyph lists: in order first, then any leftovers
-    with the same shape (so a + b -> b + a moves the letters across)."""
-    import difflib
-    pairs = []
-    for blk in difflib.SequenceMatcher(None, sa, sb, autojunk=False).get_matching_blocks():
-        pairs += [(blk.a + k, blk.b + k) for k in range(blk.size)]
-    used_a, used_b = {i for i, _ in pairs}, {j for _, j in pairs}
-    for i, sig in enumerate(sa):
-        if i in used_a:
-            continue
-        for j, sig_b in enumerate(sb):
-            if j not in used_b and sig_b == sig:
+def _words(tex, pos, h):
+    """Runs of symbols written touching each other (x^2, 2ab, b)^2): lists of glyph indices."""
+    words, cur = [], []
+    for i, p in enumerate(pos):
+        if cur:
+            j = cur[-1]
+            gap = (p.x - tex.dims[i][0] / h / 2) - (pos[j].x + tex.dims[j][0] / h / 2)
+            if gap > 0.12:
+                words.append(cur)
+                cur = []
+        cur.append(i)
+    return words + ([cur] if cur else [])
+
+
+def _assign(ia, jb, cost):
+    """Least-cost pairing between index lists ia and jb (exact when small, else closest first)."""
+    import itertools
+    k = min(len(ia), len(jb))
+    if k == 0:
+        return []
+    if math.perm(max(len(ia), len(jb)), k) <= 50000:
+        if len(ia) <= len(jb):
+            options = (list(zip(ia, p)) for p in itertools.permutations(jb, k))
+        else:
+            options = (list(zip(p, jb)) for p in itertools.permutations(ia, k))
+        return min(options, key=lambda ps: sum(cost(i, j) for i, j in ps))
+    out, ua, ub = [], set(), set()
+    for _, i, j in sorted((cost(i, j), i, j) for i in ia for j in jb):
+        if i not in ua and j not in ub:
+            out.append((i, j))
+            ua.add(i)
+            ub.add(j)
+    return out
+
+
+def _match(a, b, pos_a, pos_b):
+    """Pairs (i, j) of the same symbol in Tex a and Tex b (pos_*: glyph positions / height).
+    1. Whole words that appear in both (x^2, 2ab, +) pair up, nearest first.
+    2. The remaining symbols pair within each kind with the least total travel; a symbol never
+       changes size by more than 30% (an exponent 2 stays an exponent).
+    So a + b = b + a -> b + a = a + b swaps the terms on each side, and x^2 + 2x -> 2x + x^2
+    moves x^2 and 2x across as wholes."""
+    ha, hb = a.line, b.line
+
+    def kind(tex, h, i):
+        return (tex.signatures[i], round(math.log(max(tex.dims[i][1] / h, 1e-6)) / math.log(1.3)))
+
+    ka = [kind(a, ha, i) for i in range(len(a.glyphs))]
+    kb = [kind(b, hb, j) for j in range(len(b.glyphs))]
+    wa, wb = _words(a, pos_a, ha), _words(b, pos_b, hb)
+
+    def centre(words, pos, w):
+        return sum((pos[i] for i in words[w]), Vector()) / len(words[w])
+
+    pairs, used_a, used_b = [], set(), set()
+    groups = {}
+    for w, idx in enumerate(wa):
+        groups.setdefault(tuple(ka[i] for i in idx), ([], []))[0].append(w)
+    for w, idx in enumerate(wb):
+        key_ = tuple(kb[j] for j in idx)
+        if key_ in groups:
+            groups[key_][1].append(w)
+    for ws_a, ws_b in groups.values():
+        for x, y in _assign(ws_a, ws_b,
+                            lambda x, y: (centre(wa, pos_a, x) - centre(wb, pos_b, y)).length ** 2):
+            for i, j in zip(wa[x], wb[y]):
                 pairs.append((i, j))
                 used_a.add(i)
                 used_b.add(j)
-                break
-    return pairs
+
+    kinds = {}
+    for i, k in enumerate(ka):
+        if i not in used_a:
+            kinds.setdefault(k, ([], []))[0].append(i)
+    for j, k in enumerate(kb):
+        if j not in used_b and k in kinds:
+            kinds[k][1].append(j)
+    for ia, jb in kinds.values():
+        pairs += _assign(ia, jb, lambda i, j: (pos_a[i] - pos_b[j]).length ** 2)
+    return sorted(pairs)
 
 
 class Transform(Animation):
@@ -236,8 +301,10 @@ class Transform(Animation):
         a_inv = _world(a.root).inverted()
         b_root = _world(b.root)
         ratio = b.root.scale[0] / max(a.root.scale[0], 1e-12)
-        pairs = _match(a.signatures, b.signatures)
         h_local = a.height / max(a.root.scale[1], 1e-12)
+        pos_a = [value_at(g, "location", f0) / a.line for g in a.glyphs]
+        pos_b = [g.location / b.line for g in b.glyphs]
+        pairs = _match(a, b, pos_a, pos_b)
         for i, j in pairs:
             ga, gb = a.glyphs[i], b.glyphs[j]
             start = value_at(ga, "location", f0)

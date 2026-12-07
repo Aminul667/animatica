@@ -52,6 +52,7 @@ self.play(Write(eq1), duration=1.5)                         # a glowing pen trac
 # LightUp(eq1)                    alternative: symbols flash in and rise, left to right
 eq2 = Tex(r"a^2 + 2ab + b^2", height=0.7).move_to(eq1.root.location)
 self.play(Transform(eq1, eq2), duration=1.6)               # shared symbols glide (along arcs) to their places
+# matching: whole words first (x^2, 2ab), then single symbols by least travel; exponents stay exponents
 ```
 
 3D: the camera frames things for you and moves along arcs.
@@ -63,9 +64,15 @@ self.play(Create(ax), duration=2)
 self.play(OrbitCamera(90, frame=[ax]), duration=4)        # turn around the target, staying in frame
 self.play(MoveCamera(phi=40), duration=2)                  # any of theta, phi, distance, target, lens, width
 self.play(OrbitCamera(360, ease="linear"), duration=20, background=True)   # runs under later animations
+self.play(MoveCamera(phi=45), duration=3)                  # ...and combines with them: rises while spinning
 ```
 
-3D numbers and labels face the camera and keep one size on screen, near or far.
+3D numbers and labels face the camera and keep one size on screen, near or far. Where the camera's
+path would make them overlap on screen, the less important one shrinks away until the overlap is
+over (axis labels > point labels > numbers; between equals the nearer one stays).
+
+Camera moves combine: each changes only the settings it names, orbits add up, and a later move on
+the same setting takes over from wherever the camera is at that moment.
 
 A file can hold several scenes. Render with the `animatica` command (installed with `pip install -e .`):
 
@@ -113,6 +120,7 @@ shows it in 2D and 3D.
 | `plot.py` | `Graph`: `ax.plot(f)`, `ax.plot_parametric(f)` |
 | `tex.py` | `Tex`: LaTeX via latex + dvisvgm |
 | `animations.py` | `Create`, `FadeIn`, `FadeOut`, `Write`, `LightUp`, `Transform`, `MoveCamera`, `OrbitCamera` |
+| `declutter.py` | moves overlapping 3D text out of the way along the camera's path |
 | `theme.py` | colours, line width, flat/lit look: the visual identity |
 | `effects.py` | bloom + vignette (compositor), glossy floor; applied by `Scene.build()` |
 | `render.py` | engine/GPU setup, stills, MP4 |
