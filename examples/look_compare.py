@@ -3,6 +3,8 @@ Nothing here is in the package yet: the 3D "pipe" styling is done by dress_3d() 
 
     animatica look_compare.py -a -s          one still per look, 3D and 2D
 """
+import math
+
 import bpy
 from mathutils import Vector
 
@@ -151,6 +153,154 @@ def dress_3d(scene, ax, look):
             setattr(ee, attr, val)
 
 
+# ---------------------------------------------------------------- Neon: glowing white axes, blue grid, glossy floor
+NEON = Theme(background="#04060D", text="#F4F7FF", axis="#F4F7FF", grid="#3A7BFF", grid_minor="#1C3C8C",
+             number_color="#DCE6FF", palette=["#F4F7FF", "#F4F7FF", "#F4F7FF", "#5FA8FF"])
+LOOKS["Neon"] = dict(theme=NEON, neon=True)
+
+
+def _glow(mat, strength):
+    mat.node_tree.nodes["Principled BSDF"].inputs["Emission Strength"].default_value = strength
+
+
+def _grid_shader(nt, spacing, width, color, strength, fade=(5.0, 22.0), plane="XY"):
+    """Procedural grid lines (antialiased), fading out with distance from the camera.
+    Returns the socket giving the emission strength."""
+    N, L = nt.nodes.new, nt.links.new
+    tc = N("ShaderNodeTexCoord")
+    sep = N("ShaderNodeSeparateXYZ")
+    L(tc.outputs["Object"], sep.inputs[0])
+    masks = []
+    for comp in {"XY": "XY", "XZ": "XZ", "YZ": "YZ"}[plane]:
+        v = sep.outputs[comp]
+        div = N("ShaderNodeMath"); div.operation = "DIVIDE"; div.inputs[1].default_value = spacing
+        L(v, div.inputs[0])
+        add = N("ShaderNodeMath"); add.operation = "ADD"; add.inputs[1].default_value = 0.5
+        L(div.outputs[0], add.inputs[0])
+        fr = N("ShaderNodeMath"); fr.operation = "FRACT"
+        L(add.outputs[0], fr.inputs[0])
+        sub = N("ShaderNodeMath"); sub.operation = "SUBTRACT"; sub.inputs[1].default_value = 0.5
+        L(fr.outputs[0], sub.inputs[0])
+        ab = N("ShaderNodeMath"); ab.operation = "ABSOLUTE"
+        L(sub.outputs[0], ab.inputs[0])
+        mr = N("ShaderNodeMapRange"); mr.interpolation_type = "SMOOTHSTEP"
+        mr.inputs["From Min"].default_value = width / spacing
+        mr.inputs["From Max"].default_value = width / spacing * 0.25
+        L(ab.outputs[0], mr.inputs["Value"])
+        masks.append(mr.outputs[0])
+    mx = N("ShaderNodeMath"); mx.operation = "MAXIMUM"
+    L(masks[0], mx.inputs[0]); L(masks[1], mx.inputs[1])
+    cam = N("ShaderNodeCameraData")
+    fd = N("ShaderNodeMapRange")
+    fd.inputs["From Min"].default_value, fd.inputs["From Max"].default_value = fade
+    fd.inputs["To Min"].default_value, fd.inputs["To Max"].default_value = 1.0, 0.0
+    L(cam.outputs["View Distance"], fd.inputs["Value"])
+    m1 = N("ShaderNodeMath"); m1.operation = "MULTIPLY"
+    L(mx.outputs[0], m1.inputs[0]); L(fd.outputs[0], m1.inputs[1])
+    m2 = N("ShaderNodeMath"); m2.operation = "MULTIPLY"; m2.inputs[1].default_value = strength
+    L(m1.outputs[0], m2.inputs[0])
+    return m2.outputs[0]
+
+
+def _neon_surface(name, size, location, rotation, spacing, width, strength, glossy, plane, fade=(12.0, 34.0)):
+    bpy.ops.mesh.primitive_plane_add(size=1, location=location, rotation=rotation)
+    ob = bpy.context.active_object
+    ob.name = name
+    ob.scale = (size[0], size[1], 1)
+    bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)   # object coords = metres
+    m = bpy.data.materials.new(name)
+    m.use_nodes = True
+    nt = m.node_tree
+    b = nt.nodes["Principled BSDF"]
+    b.inputs["Base Color"].default_value = rgba("#05070E")
+    b.inputs["Roughness"].default_value = 0.06 if glossy else 0.9
+    if "Specular IOR Level" in b.inputs:
+        b.inputs["Specular IOR Level"].default_value = 1.0 if glossy else 0.0
+    ek = "Emission Color" if "Emission Color" in b.inputs else "Emission"
+    b.inputs[ek].default_value = rgba(NEON.grid)
+    nt.links.new(_grid_shader(nt, spacing, width, NEON.grid, strength, fade=fade, plane="XY"),
+                 b.inputs["Emission Strength"])
+    ob.data.materials.append(m)
+    return ob
+
+
+def _compositor(scene, bloom=True, vignette=0.55):
+    """Bloom on everything brighter than white, then darker corners."""
+    s = scene.bscene
+    ng = bpy.data.node_groups.new("Post", "CompositorNodeTree")
+    ng.interface.new_socket("Image", in_out="OUTPUT", socket_type="NodeSocketColor")
+    N, L = ng.nodes.new, ng.links.new
+    rl = N("CompositorNodeRLayers")
+    img = rl.outputs["Image"]
+    if bloom:
+        g = N("CompositorNodeGlare")
+        g.inputs["Type"].default_value = "Bloom"
+        for k, v in (("Threshold", 0.85), ("Strength", 0.9), ("Size", 0.7), ("Quality", "High")):
+            try:
+                g.inputs[k].default_value = v
+            except (TypeError, KeyError, ValueError):
+                pass
+        L(img, g.inputs["Image"])
+        img = g.outputs["Image"]
+    if vignette:
+        em = N("CompositorNodeEllipseMask")
+        em.inputs["Size"].default_value = (0.85, 0.75)
+        bl = N("CompositorNodeBlur")
+        bl.inputs["Size"].default_value = (220, 220)
+        L(em.outputs["Mask"], bl.inputs["Image"])
+        mr = N("ShaderNodeMapRange")
+        mr.inputs["To Min"].default_value = vignette
+        L(bl.outputs["Image"], mr.inputs["Value"])
+        mix = N("ShaderNodeMix")
+        mix.data_type, mix.blend_type = "RGBA", "MULTIPLY"
+        mix.inputs[0].default_value = 1.0
+        L(img, mix.inputs[6])
+        L(mr.outputs[0], mix.inputs[7])
+        img = mix.outputs[2]
+    out = N("NodeGroupOutput")
+    L(img, out.inputs[0])
+    s.compositing_node_group = ng
+    s.render.use_compositing = True
+
+
+def dress_neon(scene, ax):
+    for mat in ax.mats:
+        if mat.name.startswith("Axis"):
+            _glow(mat, 3.0)
+        elif mat.name.startswith("GridMajor"):
+            _glow(mat, 0.6)
+        elif mat.name.startswith("GridMinor"):
+            _glow(mat, 0.35)
+        elif mat.name.startswith("Tex"):
+            _glow(mat, 1.15)
+
+
+def dress_neon_3d(scene, ax):
+    dress_neon(scene, ax)
+    for n, frac in ax.numbers:                       # numbers beside the axes, on (not under) the floor
+        p = n.root.location
+        if abs(p.x) > 1e-6 and abs(p.y) < 1e-6 and p.z < 0:
+            n.root.location = (p.x, -0.3, 0.1)
+        elif abs(p.y) > 1e-6 and abs(p.x) < 1e-6 and p.z < 0:
+            n.root.location = (-0.3, p.y, 0.1)
+    for lab in ax.labels:
+        if lab.root.location.z < 0.3:
+            lab.root.location.z += 0.2
+    _neon_surface("Floor", (60, 60), (0, 0, -0.01), (0, 0, 0), 1.0, 0.01, 1.0, True, "XY")
+    _neon_surface("WallBack", (40, 14), (0, 9, 6), (math.radians(90), 0, 0), 2.0, 0.02, 0.4, False, "XY", fade=(20.0, 60.0))
+    _neon_surface("WallLeft", (40, 14), (-9, 0, 6), (math.radians(90), 0, math.radians(90)), 2.0, 0.02, 0.4,
+                  False, "XY", fade=(20.0, 60.0))
+    ee = scene.bscene.eevee
+    ee.use_raytracing = True
+    try:
+        ee.ray_tracing_method = "SCREEN"
+        ee.ray_tracing_options.resolution_scale = "1"
+        ee.ray_tracing_options.screen_trace_quality = 1.0
+    except (AttributeError, TypeError):
+        pass
+    _compositor(scene)
+
+
 def make_scenes():
     out = {}
     for name, look in LOOKS.items():
@@ -159,6 +309,15 @@ def make_scenes():
 
         def construct3d(self, look=look, cols=cols):
             th = look["theme"]
+            if look.get("neon"):
+                ax = ThreeDAxes(x_range=(-5, 5, 1), y_range=(-4, 5, 1), z_range=(0, 5, 1), numbers=True,
+                                labels=("x", "y", "z"), stroke=0.022, theme=th,
+                                number_size=0.17, label_size=0.32)
+                dress_neon_3d(self, ax)
+                self.camera.frame(ax, theta=-62, phi=66, margin=0.06)
+                self.play(Create(ax), duration=1.5)
+                self.wait(0.5)
+                return
             ax = ThreeDAxes(x_range=(0, 4, 1), y_range=(0, 4, 1), z_range=(0, 3, 1), numbers=True,
                             labels=("x", "y", "z"), colors=cols, grid=True, grid_minor=False,
                             stroke=0.042, theme=th)
@@ -176,6 +335,11 @@ def make_scenes():
             eq.move_to((2.9, 0, 2.55))
             title = Tex(r"\text{" + name + "}", height=0.34, color=th.text, theme=th, math=False)
             title.move_to((-0.9, 0, 3.55))
+            if look.get("neon"):
+                dress_neon(self, ax)
+                for m in eq.mats + title.mats:
+                    _glow(m, 1.15)
+                _compositor(self)
             self.play(Create(ax), FadeIn(eq), FadeIn(title), duration=1.5)
             self.wait(0.5)
 
