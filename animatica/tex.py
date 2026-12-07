@@ -121,6 +121,7 @@ class Tex(Mob):
                  size_by="line"):
         super().__init__("Tex")
         self.latex = latex
+        self.theme = theme
         glyphs = _import_glyphs(svg_for(latex, math, theme.tex_preamble))
         lo, hi = _extent(glyphs)
         height *= theme.tex_scale

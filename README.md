@@ -47,7 +47,9 @@ equations of the same height have the same letter size):
 
 ```python
 eq1 = Tex(r"(a+b)^2", height=0.7)
-self.play(Write(eq1), duration=1.5)                         # symbols light up left to right
+self.play(Write(eq1), duration=1.5)                         # a glowing pen traces each symbol, then it fills in
+# Write(eq1, lag=0.25, pen=2.5)  lag: overlap between symbols, pen: brightness of the tracing stroke
+# LightUp(eq1)                    alternative: symbols flash in and rise, left to right
 eq2 = Tex(r"a^2 + 2ab + b^2", height=0.7).move_to(eq1.root.location)
 self.play(Transform(eq1, eq2), duration=1.6)               # shared symbols glide (along arcs) to their places
 ```
@@ -110,7 +112,7 @@ shows it in 2D and 3D.
 | `surface.py` | `Surface`: `ax.surface(f)` |
 | `plot.py` | `Graph`: `ax.plot(f)`, `ax.plot_parametric(f)` |
 | `tex.py` | `Tex`: LaTeX via latex + dvisvgm |
-| `animations.py` | `Create`, `FadeIn`, `FadeOut`, `Write`, `Transform`, `MoveCamera`, `OrbitCamera` |
+| `animations.py` | `Create`, `FadeIn`, `FadeOut`, `Write`, `LightUp`, `Transform`, `MoveCamera`, `OrbitCamera` |
 | `theme.py` | colours, line width, flat/lit look: the visual identity |
 | `effects.py` | bloom + vignette (compositor), glossy floor; applied by `Scene.build()` |
 | `render.py` | engine/GPU setup, stills, MP4 |

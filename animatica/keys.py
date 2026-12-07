@@ -35,3 +35,17 @@ def key(owner, prop, frame, value=None, ease="smooth"):
             for kp in fc.keyframe_points:
                 if abs(kp.co.x - frame) < 1e-3:
                     kp.interpolation = interp
+
+
+def value_at(owner, prop, frame):
+    """The keyframed value of owner.prop at frame (the current value if it is not animated).
+    Use this instead of reading the property while building: Blender can leave stale values there."""
+    path = owner.path_from_id(prop)
+    curves = {fc.array_index: fc for fc in fcurves(owner.id_data) if fc.data_path == path}
+    current = getattr(owner, prop)
+    if not curves:
+        return current.copy() if hasattr(current, "copy") else current
+    if hasattr(current, "__len__") and not isinstance(current, str):
+        vals = [curves[i].evaluate(frame) if i in curves else current[i] for i in range(len(current))]
+        return type(current)(vals) if hasattr(current, "copy") else tuple(vals)
+    return curves[0].evaluate(frame)
