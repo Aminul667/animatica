@@ -109,7 +109,7 @@ class DefiniteIntegral(Scene):
         parabola = pa.plot(f)
         self.play(Create(parabola), at=41.8, duration=1.6)
         chords = [(-1.0, 1.0)]
-        colors = [ORANGE, DEFAULT.color(5), DEFAULT.color(3), DEFAULT.color(4)]
+        colors = [ORANGE, DEFAULT["purple"], DEFAULT["blue"], DEFAULT["red"]]
         tris = []
         at = 43.6
         for gen, color in enumerate(colors):

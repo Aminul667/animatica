@@ -36,19 +36,21 @@ TIPS = ("triangle", "slim", "chevron", "dot", "none")
 @dataclass
 class Theme:
     """The default is the house look, Jewel with glow: white axes and text on near-black, lines
-    that glow softly, a faint grid, gem-tone curves (green, gold, blue, pink, purple: green never
-    next to pink/red, so colour-blind viewers can tell neighbours apart) and gold highlights."""
+    that glow softly, a faint grid, gem-tone curves (red, blue, gold, purple, green: red never
+    next to green, so colour-blind viewers can tell neighbours apart) and gold highlights."""
     background: str = "#060607"
     text: str = "#FFFFFF"
     axis: str = "#FFFFFF"
     grid: str = "#FFFFFF"         # major grid lines (dimmed by grid_glow under glow)
     grid_minor: str = "#FFFFFF"   # minor grid lines (dimmed by grid_minor_glow)
     # named colours, usable in Tex as \color{gold}{...} / \textcolor{green}{...}
-    named: dict = field(default_factory=lambda: {"white": "#FFFFFF", "green": "#2FBF71", "gold": "#FFD166",
-                                                 "blue": "#3AA0D8", "pink": "#EF476F", "purple": "#9B5DE5"})
-    # palette[0] is the axes' colour; curves, dots and vectors take the rest in turn (green first)
-    palette: list = field(default_factory=lambda: ["#FFFFFF", "#2FBF71", "#FFD166", "#3AA0D8", "#EF476F",
-                                                   "#9B5DE5"])
+    named: dict = field(default_factory=lambda: {"white": "#FFFFFF", "red": "#EF476F", "pink": "#EF476F",
+                                                 "blue": "#3AA0D8", "gold": "#FFD166", "purple": "#9B5DE5",
+                                                 "green": "#2FBF71"})
+    # palette[0] is the axes' colour; curves, dots and vectors take the rest in turn: red first
+    # (the user's choice for the default graph colour), never next to green
+    palette: list = field(default_factory=lambda: ["#FFFFFF", "#EF476F", "#3AA0D8", "#FFD166", "#9B5DE5",
+                                                   "#2FBF71"])
     # the one colour for what matters: Riemann rectangles by default, and \color{highlight}{...}
     # in Tex. A name from `named` or a hex colour.
     highlight: str = "gold"

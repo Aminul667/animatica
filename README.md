@@ -46,8 +46,8 @@ self.play(Refine(r, finer))                                # each rectangle spli
 tri = ax.polygon([(-1, 1), (1, 1), (0, 0)], color=DEFAULT["highlight"])   # Create unfolds it from its first edge
 ```
 
-Colour part of an equation with the theme's named colours (`green`, `gold`, `blue`, `pink`,
-`purple`, `white`, `highlight`): `Tex(r"\int_0^1 x^2\,dx = \color{highlight}{?}")`.
+Colour part of an equation with the theme's named colours (`red`, `blue`, `gold`, `purple`,
+`green`, `white`, `highlight`): `Tex(r"\int_0^1 x^2\,dx = \color{highlight}{?}")`.
 
 Surfaces (ThreeDAxes): a translucent skin with mesh lines that rises out of the floor:
 
@@ -119,16 +119,16 @@ In Blender's **Scripting** tab, end the script with `MyVideo().build()` to rebui
 
 The default `Theme()` is the house look, **Jewel with glow**: white axes and text on near-black
 (`#060607`), lines that glow softly with a halo, a faint white grid, darkened corners and a glossy
-floor under 3D axes. Curves, points and vectors take gem tones in this order (green is never next
-to pink, so colour-blind viewers can tell neighbouring curves apart):
+floor under 3D axes. Curves, points and vectors take gem tones in this order (red is never next
+to green, so colour-blind viewers can tell neighbouring curves apart):
 
 | order | colour | name in Tex / `DEFAULT[...]` |
 |---|---|---|
-| 1 | `#2FBF71` | `green` |
-| 2 | `#FFD166` | `gold` |
-| 3 | `#3AA0D8` | `blue` |
-| 4 | `#EF476F` | `pink` |
-| 5 | `#9B5DE5` | `purple` |
+| 1 | `#EF476F` | `red` (also `pink`) |
+| 2 | `#3AA0D8` | `blue` |
+| 3 | `#FFD166` | `gold` |
+| 4 | `#9B5DE5` | `purple` |
+| 5 | `#2FBF71` | `green` |
 
 One colour is the **highlight** (`Theme.highlight`, default `gold`): Riemann rectangles use it, and
 equations can too: `Tex(r"\int_0^1 x^2\,dx = \color{highlight}{?}")`; in Python `DEFAULT["highlight"]`.
