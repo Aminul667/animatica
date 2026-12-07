@@ -177,6 +177,17 @@ class Axes(Mob):
             d.z = tex.height / 2 + 0.01        # x and y labels sit on the floor, not in it
         return d
 
+    # ------------------------------------------------------------ curves
+    def plot(self, fn, x_range=None, color=None, stroke=None, samples=400):
+        """Graph of y = fn(x) (for ThreeDAxes: in the x-z plane). Returns a Graph; play Create(g)."""
+        from .plot import plot
+        return plot(self, fn, x_range, color, stroke, samples)
+
+    def plot_parametric(self, fn, t_range=(0, 1), color=None, stroke=None, samples=400):
+        """Curve fn(t) -> (x, y) or (x, y, z) in axis coordinates."""
+        from .plot import plot_parametric
+        return plot_parametric(self, fn, t_range, color, stroke, samples)
+
     # ------------------------------------------------------------ coordinates
     def c2l(self, x=0, y=0, z=0):
         """Coordinates -> position relative to the axes' root."""

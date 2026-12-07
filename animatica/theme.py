@@ -58,6 +58,8 @@ class Theme:
     text_glow: float = 1.15
     grid_glow: float = 0.22
     grid_minor_glow: float = 0.08
+    plot_glow: float = 2.4        # graphs (ax.plot)
+    plot_stroke: float = 1.5      # graph line radius, times stroke
     # after-effects (compositor), 0 = off
     bloom: float = 0.9            # glow around everything brighter than white
     vignette: float = 0.55        # brightness left in the corners (1 = no vignette)

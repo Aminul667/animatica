@@ -18,6 +18,14 @@ class MyVideo(Scene):
         self.mark("end")                                   # marker on Blender's timeline
 ```
 
+Graphs trace themselves in, stay inside the axis ranges and break at jumps (tan x):
+
+```python
+g = ax.plot(math.sin)                                      # y = f(x); colours come from the palette
+h = ax.plot_parametric(lambda t: (cos(t), sin(t), t / 5), t_range=(0, 12))   # (x, y) or (x, y, z)
+self.play(Create(g), duration=2)
+```
+
 3D: the camera frames things for you and moves along arcs.
 
 ```python
@@ -72,6 +80,7 @@ shows it in 2D and 3D.
 |---|---|
 | `scene.py` | `Scene` (timeline in seconds, `play`, `wait`, `at=`, `background=`, `mark`, `build`), `Camera` (`flat`, `orbit`, `frame`) |
 | `axes.py` | `Axes` (2D), `ThreeDAxes`, `Grid`, `c2p()` coordinate -> world position; per-axis `colors` |
+| `plot.py` | `Graph`: `ax.plot(f)`, `ax.plot_parametric(f)` |
 | `tex.py` | `Tex`: LaTeX via latex + dvisvgm |
 | `animations.py` | `Create`, `FadeIn`, `FadeOut`, `MoveCamera`, `OrbitCamera` |
 | `theme.py` | colours, line width, flat/lit look: the visual identity |

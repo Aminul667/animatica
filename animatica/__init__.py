@@ -23,5 +23,6 @@ if bpy is not None:
     from .mob import Mob  # noqa: F401
     from .tex import Tex  # noqa: F401
     from .axes import Axes, ThreeDAxes, Grid  # noqa: F401
+    from .plot import Graph  # noqa: F401
     from .animations import Animation, Create, FadeIn, FadeOut, MoveCamera, OrbitCamera  # noqa: F401
     from .scene import Scene, Camera  # noqa: F401
