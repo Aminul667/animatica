@@ -25,7 +25,8 @@ if bpy is not None:
     from .axes import Axes, ThreeDAxes, Grid  # noqa: F401
     from .plot import Graph  # noqa: F401
     from .surface import Surface  # noqa: F401
+    from .regions import Area, Riemann, Polygon  # noqa: F401
     from .shapes import Dot, Arrow, DashedLine, Group  # noqa: F401
     from .animations import (Animation, Create, FadeIn, FadeOut, MoveCamera, OrbitCamera,  # noqa: F401
-                             Write, LightUp, Transform)
+                             Write, LightUp, Transform, Refine)
     from .scene import Scene, Camera  # noqa: F401

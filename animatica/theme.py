@@ -43,10 +43,13 @@ class Theme:
     axis: str = "#FFFFFF"
     grid: str = "#3A3A3E"         # major grid lines
     grid_minor: str = "#1E1E21"   # minor grid lines
-    # palette[0] is the axes' white; curves, dots and vectors take the rest in turn.
-    # Desmos's red #C74440, blue #2D70B3, green #388C46, purple #6042A6, orange #FA7E19,
-    # brightened for a dark background
-    palette: list = field(default_factory=lambda: ["#FFFFFF", "#E5605A", "#4F9BE8", "#4CB05C", "#9378E0",
+    # named colours, usable in Tex as \color{orange}{...} / \textcolor{green}{...}: Desmos's
+    # green #388C46, red #C74440, blue #2D70B3, purple #6042A6, orange #FA7E19, brightened for a
+    # dark background
+    named: dict = field(default_factory=lambda: {"white": "#FFFFFF", "green": "#4CB05C", "red": "#E5605A",
+                                                 "blue": "#4F9BE8", "purple": "#9378E0", "orange": "#FA7E19"})
+    # palette[0] is the axes' white; curves, dots and vectors take the rest in turn (green first)
+    palette: list = field(default_factory=lambda: ["#FFFFFF", "#4CB05C", "#E5605A", "#4F9BE8", "#9378E0",
                                                    "#FA7E19"])
     look: str = "flat"            # "flat": exactly the colours | "glow": self-lit, brighter than white | "lit": shaded
     stroke: float = 0.011         # default line radius (world units)
@@ -74,7 +77,13 @@ class Theme:
 
     @property
     def tex_preamble(self):
-        return FONTS.get(self.font, self.font)   # a raw preamble string also works
+        font = FONTS.get(self.font, self.font)   # a raw preamble string also works
+        cols = "".join(rf"\definecolor{{{k}}}{{HTML}}{{{v.lstrip('#').upper()}}}" for k, v in self.named.items())
+        return font + "\n" + r"\usepackage{xcolor}" + cols
+
+    def __getitem__(self, name):
+        """theme["orange"] -> the theme's orange."""
+        return self.named[name]
 
     def color(self, i):
         return self.palette[i % len(self.palette)]

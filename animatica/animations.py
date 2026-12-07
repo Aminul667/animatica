@@ -57,6 +57,21 @@ class FadeOut(Animation):
             m.root.location = start
 
 
+class Refine(Animation):
+    """Split Riemann rectangles a into b (e.g. n = 2 -> 4): b appears exactly where a was, then
+    every top settles to its own height. Afterwards b is the one on screen.
+        r4 = ax.riemann(f, 0, 1, n=4)
+        self.play(Refine(r2, r4), duration=1.5)"""
+
+    def __init__(self, a, b, **kw):
+        super().__init__(a, **kw)
+        self.target = b
+
+    def apply(self, scene, f0, f1):
+        from .regions import refine
+        refine(scene, self.mob, self.target, f0, f1, self.ease)
+
+
 class MoveCamera(Animation):
     """Move the scene camera to new angles / distance / target, along an arc around the target.
         self.play(MoveCamera(theta=30, phi=50), duration=3)
@@ -179,10 +194,10 @@ class Write(Animation):
             pen.data.bevel_factor_mapping_end = "SPLINE"
             pen.name = g.name + ".pen"
             bpy.context.scene.collection.objects.link(pen)
-            color = tuple(m.node_tree.nodes["Principled BSDF"].inputs[
-                "Emission Color" if "Emission Color" in m.node_tree.nodes["Principled BSDF"].inputs
-                else "Emission"].default_value)
-            pm = make(pen.name, color[:3], look=th.look, glow=_emission(m).default_value * self.pen)
+            bsdf = m.node_tree.nodes["Principled BSDF"]
+            ek = "Emission Color" if "Emission Color" in bsdf.inputs else "Emission"
+            pm = make(pen.name, "#FFFFFF", look=th.look, glow=_emission(m).default_value * self.pen)
+            pm.node_tree.nodes["Principled BSDF"].inputs[ek].default_value = bsdf.inputs[ek].default_value
             tex._add(pen, pm)
             tex._visible(s, True, [pen])
             key(pen.data, "bevel_factor_end", s, 0.0, "smooth")

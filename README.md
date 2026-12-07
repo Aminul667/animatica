@@ -35,6 +35,20 @@ v = ax.vector(1, 3, label=r"ec v")          # arrow from the origin (start= for
 self.play(Create(p), Create(g), Create(v))
 ```
 
+Areas, Riemann rectangles and polygons (2D axes):
+
+```python
+area = ax.area(lambda x: x**2, 0, 1)                       # shaded region; Create rises it from the axis
+r = ax.riemann(lambda x: x**2, 0, 1, n=2)                  # rectangles (side="right"/"left"/"mid"); r.total
+self.play(Create(r))                                       # they grow up from the axis, left to right
+finer = ax.riemann(lambda x: x**2, 0, 1, n=10)
+self.play(Refine(r, finer))                                # each rectangle splits, the tops settle
+tri = ax.polygon([(-1, 1), (1, 1), (0, 0)], color=DEFAULT["orange"])   # Create unfolds it from its first edge
+```
+
+Colour part of an equation with the theme's named colours (`green`, `red`, `blue`, `purple`,
+`orange`, `white`): `Tex(r"\int_0^1 x^2\,dx = \color{orange}{?}")`. In Python, `DEFAULT["orange"]`.
+
 Surfaces (ThreeDAxes): a translucent skin with mesh lines that rises out of the floor:
 
 ```python
@@ -109,9 +123,9 @@ for the dark background:
 
 | order | colour | Desmos original |
 |---|---|---|
-| 1 | red `#E5605A` | `#C74440` |
-| 2 | blue `#4F9BE8` | `#2D70B3` |
-| 3 | green `#4CB05C` | `#388C46` |
+| 1 | green `#4CB05C` | `#388C46` |
+| 2 | red `#E5605A` | `#C74440` |
+| 3 | blue `#4F9BE8` | `#2D70B3` |
 | 4 | purple `#9378E0` | `#6042A6` |
 | 5 | orange `#FA7E19` | `#FA7E19` |
 
@@ -132,10 +146,11 @@ DEFAULT.update(floor=True)        # just the glossy floor under 3D axes
 | `scene.py` | `Scene` (timeline in seconds, `play`, `wait`, `at=`, `background=`, `mark`, `build`), `Camera` (`flat`, `orbit`, `frame`) |
 | `axes.py` | `Axes` (2D), `ThreeDAxes`, `Grid`, `c2p()` coordinate -> world position; per-axis `colors` |
 | `shapes.py` | `Dot`, `Arrow`, `DashedLine`, `Group` (also usable without axes) |
+| `regions.py` | `Area`, `Riemann`, `Polygon` (filled shapes with outlines; `Refine` splits rectangles) |
 | `surface.py` | `Surface`: `ax.surface(f)` |
 | `plot.py` | `Graph`: `ax.plot(f)`, `ax.plot_parametric(f)` |
 | `tex.py` | `Tex`: LaTeX via latex + dvisvgm |
-| `animations.py` | `Create`, `FadeIn`, `FadeOut`, `Write`, `LightUp`, `Transform`, `MoveCamera`, `OrbitCamera` |
+| `animations.py` | `Create`, `FadeIn`, `FadeOut`, `Write`, `LightUp`, `Transform`, `Refine`, `MoveCamera`, `OrbitCamera` |
 | `declutter.py` | moves overlapping 3D text out of the way along the camera's path |
 | `theme.py` | colours, line width, look (`DEFAULT`, the `GLOW` preset): the visual identity |
 | `effects.py` | bloom + vignette (compositor), glossy floor; applied by `Scene.build()` |

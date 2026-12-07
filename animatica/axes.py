@@ -194,6 +194,26 @@ class Axes(Mob):
         from .surface import Surface
         return Surface(self, fn, x_range, y_range, resolution, color, opacity, wire, wire_every)
 
+    # ------------------------------------------------------------ filled regions (2D)
+    def area(self, fn, a, b, color=None, opacity=0.35):
+        """The region under y = fn(x) from a to b. Play Create(area) to rise it out of the axis."""
+        from .regions import Area
+        return Area(self, fn, a, b, color=color, opacity=opacity)
+
+    def riemann(self, fn, a, b, n, side="right", color=None, opacity=0.35, stroke=None):
+        """n rectangles approximating the area under fn on [a, b] (default colour: orange).
+        .total is their area. Create grows them; Refine(r, ax.riemann(..., n=more)) splits them."""
+        from .regions import Riemann
+        return Riemann(self, fn, a, b, n, side=side, color=color, opacity=opacity, stroke=stroke)
+
+    def polygon(self, points, color=None, opacity=0.35, stroke=None):
+        """Filled polygon through points given in axis coordinates. Create unfolds it from its
+        first edge."""
+        from .regions import Polygon
+        pts = [(self.c2l(x, y)[0], self.c2l(x, y)[2]) for x, y in points]
+        return Polygon(pts, color or self.next_color(), self.theme, opacity=opacity, stroke=stroke,
+                       parent=self.root)
+
     # ------------------------------------------------------------ points and arrows
     def next_color(self):
         """The next accent colour for something drawn on these axes (curves, dots, vectors)."""

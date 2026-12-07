@@ -52,9 +52,94 @@ def svg_for(latex, math=True, preamble=""):
     return svg
 
 
+_SVG = "http://www.w3.org/2000/svg"
+_XLINK = "http://www.w3.org/1999/xlink"
+_IMPORTS = [0]
+
+
+def _wrap(el, transform):
+    """el inside a new <g transform=...> (returns the outer group)."""
+    import xml.etree.ElementTree as ET
+    g = ET.Element(f"{{{_SVG}}}g", {"transform": transform})
+    g.append(el)
+    return g
+
+
+def _unique_svg(svg):
+    """A copy of svg where every drawn symbol is its own uniquely named <path> (the <use>
+    references expanded), with its colour noted. Blender's importer drops colours and names
+    objects after the referenced glyph, so this is how colours are matched to objects.
+    Returns (path, {object name: fill or None})."""
+    import xml.etree.ElementTree as ET
+    ET.register_namespace("", _SVG)
+    ET.register_namespace("xlink", _XLINK)
+    tree = ET.parse(svg)
+    root = tree.getroot()
+    defs = {el.get("id"): el for el in root.iter() if el.get("id")}
+    _IMPORTS[0] += 1
+    prefix = f"atx{_IMPORTS[0]}_"
+    fills, count = {}, [0]
+
+    def walk(el, fill):
+        f = el.get("fill", fill)
+        style = el.get("style", "")
+        if "fill:" in style:
+            f = style.split("fill:")[1].split(";")[0].strip()
+        for i, c in enumerate(list(el)):
+            tag = c.tag.split("}")[-1]
+            if tag == "defs":
+                continue
+            if tag == "use":
+                ref = (c.get(f"{{{_XLINK}}}href") or c.get("href") or "").lstrip("#")
+                cf = c.get("fill", f)
+                name = f"{prefix}{count[0]:04d}"
+                count[0] += 1
+                outer = ET.Element(f"{{{_SVG}}}g",
+                                   {"transform": f"translate({c.get('x', '0')},{c.get('y', '0')})"})
+                if c.get("transform"):
+                    outer = _wrap(outer, c.get("transform"))
+                leaf = outer
+                while leaf.find(f"{{{_SVG}}}g") is not None:
+                    leaf = leaf.find(f"{{{_SVG}}}g")
+                src = defs.get(ref)
+                hops = 0
+                while src is not None and src.tag.split("}")[-1] == "use" and hops < 8:
+                    tr = src.get("transform", "")                 # <use transform x y>: T, then x, y
+                    if float(src.get("x", 0) or 0) or float(src.get("y", 0) or 0):
+                        tr += f" translate({src.get('x', '0')},{src.get('y', '0')})"
+                    inner = ET.SubElement(leaf, f"{{{_SVG}}}g", {"transform": tr.strip() or "translate(0,0)"})
+                    leaf = inner
+                    src = defs.get((src.get(f"{{{_XLINK}}}href") or src.get("href") or "").lstrip("#"))
+                    hops += 1
+                if src is None or not src.get("d"):
+                    continue
+                path = ET.SubElement(leaf, f"{{{_SVG}}}path", {"d": src.get("d"), "id": name})
+                if cf:
+                    path.set("fill", cf)
+                el.remove(c)
+                el.insert(i, outer)
+                fills[name] = cf
+            elif tag in ("rect", "path"):
+                name = f"{prefix}{count[0]:04d}"
+                count[0] += 1
+                c.set("id", name)
+                fills[name] = c.get("fill", f)
+            else:
+                walk(c, f)
+
+    walk(root, None)
+    out = os.path.join(CACHE, prefix + os.path.basename(svg))
+    tree.write(out, xml_declaration=True, encoding="utf-8")
+    return out, fills
+
+
 def _import_glyphs(svg):
     before, cols = set(bpy.data.objects), set(bpy.data.collections)
-    bpy.ops.import_curve.svg(filepath=svg)
+    svg, fills = _unique_svg(svg)
+    try:
+        bpy.ops.import_curve.svg(filepath=svg)
+    finally:
+        os.remove(svg)
     new = [o for o in bpy.data.objects if o not in before and o.type == "CURVE"]
     for col in set(bpy.data.collections) - cols:          # move out of the importer's collection
         for o in list(col.objects):
@@ -63,6 +148,10 @@ def _import_glyphs(svg):
                 bpy.context.scene.collection.objects.link(o)
         bpy.data.collections.remove(col)
     bpy.context.view_layer.update()
+    for o in new:
+        f = fills.get(o.name.split(".")[0])
+        if f and f.lower() not in ("#000", "#000000", "black", "none"):
+            o["fill"] = f
     new.sort(key=lambda o: min((o.matrix_world @ Vector(c)).x for c in o.bound_box))
     return new
 
@@ -137,7 +226,7 @@ class Tex(Mob):
             _center_origin(g)
             g.data.fill_mode = "BOTH"
             g.data.extrude = depth / s if depth else 0.0
-            m = make(f"Tex.{i}", color or theme.text, look=theme.look, glow=theme.text_glow)
+            m = make(f"Tex.{i}", g.get("fill") or color or theme.text, look=theme.look, glow=theme.text_glow)
             self._add(g, m)
             self.glyphs.append(g)
             self.glyph_mats.append(m)
