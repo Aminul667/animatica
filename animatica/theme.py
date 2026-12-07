@@ -50,7 +50,8 @@ class Theme:
     tip: str = "slim"             # axis/arrow tip style, one of TIPS
     number_size: float = 0.13     # axis numbers: line height (world units); Axes(number_size=) overrides
     label_size: float = 0.36      # axis labels (x, y, z): line height; Axes(label_size=) overrides
-    text_3d: float = 1.8          # ThreeDAxes numbers and labels are this much bigger (seen from further away)
+    text_3d: float = 1.8          # ThreeDAxes numbers are this much bigger (3D is seen from further away)
+    label_3d: float = 1.15        # ThreeDAxes labels (x, y, z) and point labels: this much bigger
     number_italic: bool = True    # italic axis numbers
     number_color: str = "#FFFFFF" # None = same as the axis colour
     # brightness of each kind of line (look="glow"; 1 = exactly the colour, more = glows)
@@ -60,6 +61,7 @@ class Theme:
     grid_minor_glow: float = 0.08
     plot_glow: float = 2.4        # graphs (ax.plot)
     plot_stroke: float = 1.5      # graph line radius, times stroke
+    surface_glow: float = 0.9     # surface skin (ax.surface); its silhouette glows brighter
     # after-effects (compositor), 0 = off
     bloom: float = 0.9            # glow around everything brighter than white
     vignette: float = 0.55        # brightness left in the corners (1 = no vignette)

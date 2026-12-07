@@ -51,7 +51,7 @@ class Axes(Mob):
         stroke = stroke or theme.stroke
         big = theme.text_3d if self.dims == 3 else 1.0           # 3D is seen from further away
         number_size = number_size or theme.number_size * big
-        label_size = label_size or theme.label_size * big
+        label_size = label_size or theme.label_size * (theme.label_3d if self.dims == 3 else 1.0)
         mats = [make(f"Axis{i}", c, look=theme.look, glow=theme.axis_glow) for i, c in enumerate(self.axis_colors)]
         if self.dims == 3 and camera is None:
             camera = bpy.context.scene.camera                        # 3D text faces the scene camera
@@ -188,6 +188,12 @@ class Axes(Mob):
         from .plot import plot_parametric
         return plot_parametric(self, fn, t_range, color, stroke, samples)
 
+    def surface(self, fn, x_range=None, y_range=None, resolution=(48, 48), color=None, opacity=0.35,
+                wire=True, wire_every=4):
+        """ThreeDAxes: the surface z = fn(x, y). Returns a Surface; play Create(s) to raise it."""
+        from .surface import Surface
+        return Surface(self, fn, x_range, y_range, resolution, color, opacity, wire, wire_every)
+
     # ------------------------------------------------------------ points and arrows
     def next_color(self):
         """The next accent colour for something drawn on these axes (curves, dots, vectors)."""
@@ -211,17 +217,18 @@ class Axes(Mob):
         """A glowing point at (x, y[, z]), optionally labelled (LaTeX). Play Create(dot) to pop it in."""
         from .shapes import Dot
         big = self.theme.text_3d if self.dims == 3 else 1.0
+        lbig = self.theme.label_3d if self.dims == 3 else 1.0
         return Dot(self._front(self.c2l(x, y, z)), radius=(radius or 0.06) * big, color=color or self.next_color(),
-                   label=label, direction=direction, label_size=label_size or self.theme.label_size * 0.8 * big,
+                   label=label, direction=direction, label_size=label_size or self.theme.label_size * 0.8 * lbig,
                    **self._extras())
 
     def vector(self, x, y, z=0, start=(0, 0, 0), label=None, color=None, direction="ur", label_size=None):
         """An arrow from start (default the origin) to (x, y[, z]). Play Create(v) to grow it."""
         from .shapes import Arrow
-        big = self.theme.text_3d if self.dims == 3 else 1.0
+        lbig = self.theme.label_3d if self.dims == 3 else 1.0
         return Arrow(self._front(self.c2l(*start)), self._front(self.c2l(x, y, z)), color=color or self.next_color(),
                      label=label, direction=direction,
-                     label_size=label_size or self.theme.label_size * 0.8 * big, **self._extras())
+                     label_size=label_size or self.theme.label_size * 0.8 * lbig, **self._extras())
 
     def guides(self, x, y, z=0, color=None):
         """Dashed lines from the point to the axes (2D: down to x and across to y;

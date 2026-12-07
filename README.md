@@ -35,6 +35,13 @@ v = ax.vector(1, 3, label=r"ec v")          # arrow from the origin (start= for
 self.play(Create(p), Create(g), Create(v))
 ```
 
+Surfaces (ThreeDAxes): a translucent glowing skin with mesh lines that rises out of the floor:
+
+```python
+s = ax.surface(lambda x, y: math.sin(x) * math.cos(y))     # opacity=, wire=, wire_every=, resolution=
+self.play(Create(s), duration=3)
+```
+
 3D: the camera frames things for you and moves along arcs.
 
 ```python
@@ -90,6 +97,7 @@ shows it in 2D and 3D.
 | `scene.py` | `Scene` (timeline in seconds, `play`, `wait`, `at=`, `background=`, `mark`, `build`), `Camera` (`flat`, `orbit`, `frame`) |
 | `axes.py` | `Axes` (2D), `ThreeDAxes`, `Grid`, `c2p()` coordinate -> world position; per-axis `colors` |
 | `shapes.py` | `Dot`, `Arrow`, `DashedLine`, `Group` (also usable without axes) |
+| `surface.py` | `Surface`: `ax.surface(f)` |
 | `plot.py` | `Graph`: `ax.plot(f)`, `ax.plot_parametric(f)` |
 | `tex.py` | `Tex`: LaTeX via latex + dvisvgm |
 | `animations.py` | `Create`, `FadeIn`, `FadeOut`, `MoveCamera`, `OrbitCamera` |
