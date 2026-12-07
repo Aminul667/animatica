@@ -99,7 +99,6 @@ class Theme:
 
 DEFAULT = Theme()
 
-# the earlier glowing look: white lines brighter than white with a halo, white grid dimmed by its
-# glow, darkened corners, glossy floor under 3D axes, soft pastel accents
-GLOW = dict(look="glow", bloom=0.9, vignette=0.55, floor=True, grid="#FFFFFF", grid_minor="#FFFFFF",
-            palette=["#FFFFFF", "#FFD27A", "#8FD3FF", "#FF8F8F", "#A8E6A1"])
+# the glowing look: lines brighter than white with a halo, white grid dimmed by its glow, darkened
+# corners, glossy floor under 3D axes. Only the lighting changes: the colours stay as they are.
+GLOW = dict(look="glow", bloom=0.9, vignette=0.55, floor=True, grid="#FFFFFF", grid_minor="#FFFFFF")

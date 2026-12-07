@@ -19,6 +19,8 @@ from mathutils import Vector
 
 from animatica import *  # noqa: F403
 
+DEFAULT.update(**GLOW)          # the glowing look (remove this line for the plain one)
+
 ORANGE = DEFAULT["orange"]
 
 
