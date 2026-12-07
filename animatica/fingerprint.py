@@ -35,6 +35,49 @@ class _H:
         self.add(n, [round(x, 5) for x in buf])
 
 
+_SKIP = {"rna_type", "name_full", "session_uid", "is_evaluated", "original", "users", "is_runtime_data",
+         "select", "location", "width", "height", "is_editmode", "tag", "preview"}
+
+
+def _props(h, struct, depth=1):
+    """Every editable plain property of struct (and, to `depth`, of nested settings structs),
+    so a setting nobody listed here explicitly still counts as a change."""
+    if struct is None:
+        return
+    for p in struct.bl_rna.properties:
+        k = p.identifier
+        if k in _SKIP:
+            continue
+        try:
+            v = getattr(struct, k)
+        except Exception:
+            continue
+        if p.type in ("BOOLEAN", "INT", "FLOAT", "STRING", "ENUM"):
+            if p.is_readonly and p.type != "ENUM":
+                continue
+            h.add(k, v if not hasattr(v, "__len__") or isinstance(v, str) else list(v)
+                  if not isinstance(v, set) else sorted(v))
+        elif p.type == "POINTER" and depth > 0 and v is not None and not isinstance(v, bpy.types.ID):
+            h.add(k)
+            _props(h, v, depth - 1)
+
+
+def _nodes(h, nt):
+    """A node tree: node types, settings, unlinked input values, links, animation."""
+    if nt is None:
+        return
+    for n in sorted(nt.nodes, key=lambda n: n.name):
+        h.add(n.name, n.bl_idname)
+        _props(h, n, depth=0)
+        for sk in n.inputs:
+            if not sk.is_linked and hasattr(sk, "default_value"):
+                v = sk.default_value
+                h.add(sk.identifier, v if isinstance(v, (str, int, float, bool)) else list(v))
+    h.add(sorted((l.from_node.name, l.from_socket.identifier, l.to_node.name, l.to_socket.identifier)
+                 for l in nt.links))
+    _anim(h, nt)
+
+
 def _anim(h, id_data):
     if id_data is None:
         return
@@ -73,45 +116,38 @@ def _geometry(h, data):
               data.clip_start, data.clip_end, data.shift_x, data.shift_y)
         _anim(h, data)
     elif isinstance(data, bpy.types.Light):
-        h.add("light", data.type, data.energy, tuple(data.color), getattr(data, "angle", None))
+        h.add("light")
+        _props(h, data)
         _anim(h, data)
 
 
 def _material(h, mat):
-    h.add("mat", mat.name, getattr(mat, "surface_render_method", None), getattr(mat, "blend_method", None))
-    nt = mat.node_tree
-    if nt is None:
-        return
-    for n in sorted(nt.nodes, key=lambda n: n.name):
-        h.add(n.name, n.bl_idname, getattr(n, "attribute_name", None))
-        for s in n.inputs:
-            if not s.is_linked and hasattr(s, "default_value"):
-                h.add(s.identifier, s.default_value)
-    h.add(sorted((l.from_node.name, l.from_socket.identifier, l.to_node.name, l.to_socket.identifier)
-                 for l in nt.links))
-    _anim(h, nt)
+    h.add("mat", mat.name)
+    _props(h, mat, depth=0)
+    _nodes(h, mat.node_tree)
     _anim(h, mat)
 
 
 def scene_fingerprint(scene, extra=()):
     """Hex digest for the scene as it will render. extra: anything else that changes the output."""
     h = _H()
-    h.add("v1", bpy.app.version_string, list(extra))
+    h.add("v2", bpy.app.version_string, list(extra))
     r = scene.render
     h.add(r.engine, r.resolution_x, r.resolution_y, r.resolution_percentage, r.fps, r.fps_base,
           scene.frame_start, scene.frame_end, r.film_transparent,
           scene.view_settings.view_transform, scene.view_settings.look,
           scene.view_settings.exposure, scene.view_settings.gamma)
-    h.add(scene.eevee.taa_render_samples)
-    if r.engine == "CYCLES":
-        h.add(scene.cycles.samples, scene.cycles.use_denoising, scene.cycles.device)
+    for name, struct in (("eevee", scene.eevee), ("view", scene.view_settings),
+                         ("cycles", getattr(scene, "cycles", None) if r.engine == "CYCLES" else None)):
+        h.add(name)
+        _props(h, struct)
+    h.add("compositing", r.use_compositing)
+    if r.use_compositing:
+        _nodes(h, getattr(scene, "compositing_node_group", None) or getattr(scene, "node_tree", None))
     h.add(_name(scene.camera))
-    if scene.world and scene.world.node_tree:
+    if scene.world:
         h.add("world")
-        for n in scene.world.node_tree.nodes:
-            for s in n.inputs:
-                if hasattr(s, "default_value"):
-                    h.add(s.identifier, s.default_value)
+        _nodes(h, scene.world.node_tree)
     mats = set()
     for o in sorted(scene.objects, key=lambda o: o.name):
         h.add("obj", o.name, o.type, _name(o.parent), o.parent_type, [list(r) for r in o.matrix_basis],

@@ -287,6 +287,9 @@ def dress_neon_3d(scene, ax):
         if lab.root.location.z < 0.3:
             lab.root.location.z += 0.2
     _neon_surface("Floor", (60, 60), (0, 0, -0.01), (0, 0, 0), 1.0, 0.01, 0.0, True, "XY")   # glossy, no grid
+    for o in scene.bscene.objects:            # everything glows: the lamps must not mirror in the glossy floor
+        if o.type == "LIGHT":
+            o.data.specular_factor = 0.0
     ee = scene.bscene.eevee
     ee.use_raytracing = True
     try:
