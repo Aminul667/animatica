@@ -1,8 +1,10 @@
-"""The house look with package defaults only: 3D and 2D.
+"""The glowing look (the GLOW preset): lines brighter than white with a halo, glossy floor in 3D.
 
     animatica showcase.py -a -qm -p
 """
 from animatica import *  # noqa: F403
+
+DEFAULT.update(**GLOW)      # switch the whole file to the glowing look
 
 
 class Showcase3D(Scene):

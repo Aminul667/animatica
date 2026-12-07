@@ -1,4 +1,4 @@
-"""The house look without the glow: plain white lines, no halo, no darkened corners.
+"""The default look: plain white lines on near-black, Desmos colours for curves and points.
 
     animatica plain.py Plain2D -p
     animatica plain.py Plain3D -p
@@ -6,14 +6,6 @@
 import math
 
 from animatica import *  # noqa: F403
-
-# switch the glow off for everything in this file
-DEFAULT.look = "flat"      # lines and text are exactly their colour (no over-bright glow)
-DEFAULT.bloom = 0          # no halo
-DEFAULT.vignette = 1       # no darkened corners (1 = off)
-DEFAULT.grid = "#3A3A3E"   # without glow dimming them, grid lines need a darker colour
-DEFAULT.grid_minor = "#1E1E21"
-
 
 class Plain2D(Scene):
     def construct(self):
@@ -32,7 +24,7 @@ class Plain2D(Scene):
 class Plain3D(Scene):
     def construct(self):
         ax = ThreeDAxes(x_range=(0, 4, 1), y_range=(0, 4, 1), z_range=(0, 3, 1), numbers=True,
-                        labels=("x", "y", "z"), grid=True, grid_minor=False, floor=False)
+                        labels=("x", "y", "z"), grid=True, grid_minor=False)
         self.camera.frame(ax, theta=-60, phi=65)
         self.play(Create(ax), duration=2)
         h = ax.plot_parametric(lambda t: (2 + 1.5 * math.cos(t), 2 + 1.5 * math.sin(t), t / 4),

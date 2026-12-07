@@ -19,7 +19,7 @@ except ImportError:          # imported by the command-line tool: skip the Blend
     bpy = None
 
 if bpy is not None:
-    from .theme import Theme, DEFAULT, FONTS, TIPS, rgba  # noqa: F401
+    from .theme import Theme, DEFAULT, GLOW, FONTS, TIPS, rgba  # noqa: F401
     from .mob import Mob  # noqa: F401
     from .tex import Tex  # noqa: F401
     from .axes import Axes, ThreeDAxes, Grid  # noqa: F401

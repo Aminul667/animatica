@@ -35,7 +35,7 @@ v = ax.vector(1, 3, label=r"ec v")          # arrow from the origin (start= for
 self.play(Create(p), Create(g), Create(v))
 ```
 
-Surfaces (ThreeDAxes): a translucent glowing skin with mesh lines that rises out of the floor:
+Surfaces (ThreeDAxes): a translucent skin with mesh lines that rises out of the floor:
 
 ```python
 s = ax.surface(lambda x, y: math.sin(x) * math.cos(y))     # opacity=, wire=, wire_every=, resolution=
@@ -47,7 +47,7 @@ equations of the same height have the same letter size):
 
 ```python
 eq1 = Tex(r"(a+b)^2", height=0.7)
-self.play(Write(eq1), duration=1.5)                         # a glowing pen traces each symbol, then it fills in
+self.play(Write(eq1), duration=1.5)                         # a pen traces each symbol, then it fills in
 # Write(eq1, lag=0.25, pen=2.5)  lag: overlap between symbols, pen: brightness of the tracing stroke
 # LightUp(eq1)                    alternative: symbols flash in and rise, left to right
 eq2 = Tex(r"a^2 + 2ab + b^2", height=0.7).move_to(eq1.root.location)
@@ -103,11 +103,27 @@ In Blender's **Scripting** tab, end the script with `MyVideo().build()` to rebui
 
 ## The look
 
-The default `Theme()` is the house look: pure white lines glowing softly on near-black, a dim white
-grid inside the axis ranges, a dark glossy floor under 3D axes (reflections), bloom and a vignette.
-Everything is a `Theme` field, e.g. `Theme(axis_glow=2, bloom=0, floor=False)`;
-`Theme(look="flat", bloom=0, vignette=1, floor=False)` gives plain graphics. `examples/showcase.py`
-shows it in 2D and 3D.
+The default `Theme()` is the house look: plain white axes and text on near-black, a dark grey grid
+inside the axis ranges, and curves, points and vectors in Desmos's colours, brightened a little
+for the dark background:
+
+| order | colour | Desmos original |
+|---|---|---|
+| 1 | red `#E5605A` | `#C74440` |
+| 2 | blue `#4F9BE8` | `#2D70B3` |
+| 3 | green `#4CB05C` | `#388C46` |
+| 4 | purple `#9378E0` | `#6042A6` |
+| 5 | orange `#FA7E19` | `#FA7E19` |
+
+Everything is a `Theme` field. Objects use the shared `DEFAULT` theme, so changing it at the top of
+a file changes the whole video:
+
+```python
+DEFAULT.update(**GLOW)            # the glowing look: halo, darkened corners, glossy 3D floor
+DEFAULT.update(floor=True)        # just the glossy floor under 3D axes
+```
+
+`examples/plain.py` shows the default look, `examples/showcase.py` the glowing one.
 
 ## Contents
 
@@ -121,7 +137,7 @@ shows it in 2D and 3D.
 | `tex.py` | `Tex`: LaTeX via latex + dvisvgm |
 | `animations.py` | `Create`, `FadeIn`, `FadeOut`, `Write`, `LightUp`, `Transform`, `MoveCamera`, `OrbitCamera` |
 | `declutter.py` | moves overlapping 3D text out of the way along the camera's path |
-| `theme.py` | colours, line width, flat/lit look: the visual identity |
+| `theme.py` | colours, line width, look (`DEFAULT`, the `GLOW` preset): the visual identity |
 | `effects.py` | bloom + vignette (compositor), glossy floor; applied by `Scene.build()` |
 | `render.py` | engine/GPU setup, stills, MP4 |
 | `fingerprint.py` | scene fingerprint used to skip unchanged renders |
