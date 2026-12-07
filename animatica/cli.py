@@ -64,6 +64,7 @@ def main(argv=None):
     p.add_argument("-a", "--all", action="store_true", help="render every scene in the file")
     p.add_argument("--blend", action="store_true", help="only build the .blend file, no rendering")
     p.add_argument("--keep-frames", action="store_true", help="keep the PNG frames of a video")
+    p.add_argument("-f", "--force", action="store_true", help="render even if nothing changed since the last render")
     p.add_argument("--blender", help="path to blender.exe for this run")
     p.add_argument("--set-blender", metavar="PATH", help="remember this blender.exe for future runs")
     args = p.parse_args(argv)
@@ -98,6 +99,7 @@ def main(argv=None):
         "at": [float(t) for t in args.at.split(",")] if args.at else [],
         "blend_only": args.blend,
         "keep_frames": args.keep_frames,
+        "force": args.force,
     }
     cmd = [blender, "-b", "--factory-startup", "--python", RUNNER, "--", json.dumps(opts)]
     results, results_shown, log = [], [], []
@@ -117,6 +119,9 @@ def main(argv=None):
                 show.progress(int(done), int(total), unit)
             elif line.startswith("ANIMATICA built"):
                 show.line("  " + line[len("ANIMATICA built "):])
+            elif line.startswith("ANIMATICA_SKIP "):
+                kind = line.split(" ", 2)[1]
+                show.line(f"  {kind}: unchanged since its last render, skipped (-f renders anyway)")
             elif line.startswith("ANIMATICA_RESULT"):
                 kind, path = line.split(" ", 2)[1:]
                 results.append((kind, path))

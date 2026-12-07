@@ -41,11 +41,16 @@ animatica my_video.py MyVideo --at 2,4 stills at 2 s and 4 s
 animatica my_video.py MyVideo -p       open the result when done
 animatica my_video.py -a               every scene in the file
 animatica my_video.py MyVideo --blend  only build the .blend
+animatica my_video.py MyVideo -f       render even if nothing changed
 animatica --set-blender "C:/.../blender.exe"   choose the Blender (else the newest installed is used)
 ```
 
 While it runs, the terminal shows each stage (starting Blender, building, saving, rendering, joining
 the MP4) with a clock, and a progress bar with ETA for samples (stills) and frames (videos).
+
+Unchanged scenes are not rendered again: after building, the scene's fingerprint (objects, keyframes,
+geometry, materials, camera, render settings) is compared with the one that made the existing file
+(`media/<Scene>/.animatica_cache.json`). Any change, even one colour digit, renders again.
 
 Output: `media/<Scene>/<Scene>.blend`, `media/<Scene>/<quality>.mp4` (e.g. `1080p60.mp4`),
 `media/<Scene>/stills/t02.00s.png`. Video frames are rendered to a temp folder and deleted
@@ -63,6 +68,7 @@ In Blender's **Scripting** tab, end the script with `MyVideo().build()` to rebui
 | `animations.py` | `Create`, `FadeIn`, `FadeOut`, `MoveCamera`, `OrbitCamera` |
 | `theme.py` | colours, line width, flat/lit look: the visual identity |
 | `render.py` | engine/GPU setup, stills, MP4 |
+| `fingerprint.py` | scene fingerprint used to skip unchanged renders |
 | `config.py` | quality presets (l, p, m, h, k) |
 | `cli.py`, `runner.py` | the `animatica` command and its Blender-side runner |
 | `progress.py`, `report.py` | terminal progress display / progress messages sent from Blender |

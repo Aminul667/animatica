@@ -5,13 +5,14 @@ Time is in seconds. Two ways to schedule, mixable:
     self.play(FadeIn(eq), at=12.5)      # timestamp: starts at 12.5 s (e.g. to match narration)
     self.mark("intro done")             # named marker on Blender's timeline (sync with your editor)
 """
+import json
 import math
 import os
 
 import bpy
 from mathutils import Vector
 
-from . import config, render, report
+from . import config, fingerprint, render, report
 from .geometry import empty, link
 from .keys import key
 from .theme import DEFAULT, rgba
@@ -234,9 +235,11 @@ class Scene:
         s.frame_start, s.frame_end = 1, max(2, self.frame(max(self.t, self.t_end)))
         return self
 
-    def output(self, media_dir, last_frame=False, at=None, video=True, keep_frames=False):
+    def output(self, media_dir, last_frame=False, at=None, video=True, keep_frames=False, force=False):
         """Used by the `animatica` command. Writes into media/<SceneName>/:
-           <SceneName>.blend, <quality>.mp4 (e.g. 1080p60.mp4), stills/t03.50s.png"""
+           <SceneName>.blend, <quality>.mp4 (e.g. 1080p60.mp4), stills/t03.50s.png
+        An output whose scene fingerprint matches its last render (and still exists) is skipped,
+        unless force."""
         s = self.bscene
         name = type(self).__name__
         q = config.preset()
@@ -248,12 +251,51 @@ class Scene:
         bpy.ops.wm.save_as_mainfile(filepath=os.path.join(out, name + ".blend"))
         print(f"ANIMATICA built {name}: {self.t:.2f}s, {s.frame_end} frames, {q['name']}", flush=True)
         print("ANIMATICA_RESULT blend", os.path.join(out, name + ".blend"), flush=True)
+        cache = _Cache(out)
         times = list(at or [])
         if last_frame:
             times.append((s.frame_end - 1) / self.fps)
         if times:
-            for p in render.stills(s, [self.frame(t) for t in times], os.path.join(out, "stills"), self.fps):
-                print("ANIMATICA_RESULT still", p, flush=True)
+            frames = [self.frame(t) for t in times]
+            paths = [render.still_path(os.path.join(out, "stills"), f, self.fps) for f in frames]
+            todo = []
+            for f, p in zip(frames, paths):
+                fp = fingerprint.scene_fingerprint(s, ("still", f))
+                if not force and cache.fresh(p, fp):
+                    print("ANIMATICA_SKIP still", p, flush=True)
+                    print("ANIMATICA_RESULT still", p, flush=True)
+                else:
+                    todo.append((f, p, fp))
+            for (f, p, fp), done in zip(todo, render.stills(s, [f for f, _, _ in todo], os.path.join(out, "stills"),
+                                                            self.fps)):
+                cache.store(p, fp)
+                print("ANIMATICA_RESULT still", done, flush=True)
         elif video:
-            mp4 = render.video(s, os.path.join(out, q["name"] + ".mp4"), keep_frames=keep_frames)
+            mp4 = os.path.join(out, q["name"] + ".mp4")
+            fp = fingerprint.scene_fingerprint(s, ("video",))
+            if not force and not keep_frames and cache.fresh(mp4, fp):
+                print("ANIMATICA_SKIP video", mp4, flush=True)
+            else:
+                render.video(s, mp4, keep_frames=keep_frames)
+                cache.store(mp4, fp)
             print("ANIMATICA_RESULT video", mp4, flush=True)
+
+
+class _Cache:
+    """media/<Scene>/.animatica_cache.json: output file -> fingerprint of the scene that made it."""
+
+    def __init__(self, folder):
+        self.path = os.path.join(folder, ".animatica_cache.json")
+        try:
+            with open(self.path, encoding="utf-8") as fh:
+                self.data = json.load(fh)
+        except (OSError, ValueError):
+            self.data = {}
+
+    def fresh(self, output, fp):
+        return os.path.isfile(output) and self.data.get(os.path.basename(output)) == fp
+
+    def store(self, output, fp):
+        self.data[os.path.basename(output)] = fp
+        with open(self.path, "w", encoding="utf-8") as fh:
+            json.dump(self.data, fh, indent=1)

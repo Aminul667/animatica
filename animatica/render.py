@@ -60,6 +60,10 @@ class _handler:
             self.list.remove(self.fn)
 
 
+def still_path(out_dir, frame, fps):
+    return os.path.join(out_dir, f"t{(frame - 1) / fps:05.2f}s.png")
+
+
 def stills(scene, frames, out_dir, fps):
     """PNGs named by time, e.g. stills/t03.00s.png."""
     os.makedirs(out_dir, exist_ok=True)
@@ -67,7 +71,7 @@ def stills(scene, frames, out_dir, fps):
     for f in frames:
         scene.frame_set(f)
         scene.render.image_settings.file_format = "PNG"
-        scene.render.filepath = os.path.join(out_dir, f"t{(f - 1) / fps:05.2f}s.png")
+        scene.render.filepath = still_path(out_dir, f, fps)
         report.stage(f"Rendering still t={(f - 1) / fps:.2f}s")
         with _handler("render_stats", report.samples_handler):
             bpy.ops.render.render(write_still=True)

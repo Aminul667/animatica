@@ -48,7 +48,7 @@ for cls in chosen:
         report.stage(f"Building {cls.__name__}")
         scene = cls().build()
         scene.output(media, last_frame=opts["last_frame"], at=opts["at"], video=not opts["blend_only"],
-                     keep_frames=opts["keep_frames"])
+                     keep_frames=opts["keep_frames"], force=opts.get("force", False))
     except Exception:
         traceback.print_exc()
         print(f"ANIMATICA_ERROR {cls.__name__} failed (see the traceback above)", flush=True)
