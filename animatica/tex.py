@@ -67,31 +67,58 @@ def _import_glyphs(svg):
     return new
 
 
+def _extent(glyphs):
+    lo, hi = Vector((1e9,) * 3), Vector((-1e9,) * 3)
+    for g in glyphs:
+        for c in g.bound_box:
+            w = g.matrix_world @ Vector(c)
+            lo, hi = Vector(map(min, lo, w)), Vector(map(max, hi, w))
+    return lo, hi
+
+
+_LINE = {}
+
+
+def _line_height(preamble):
+    """Height of a full text line (capital top to descender bottom) in SVG units, so that labels
+    like x and y come out the same size instead of each being stretched to `height`."""
+    if preamble not in _LINE:
+        glyphs = _import_glyphs(svg_for(r"\mathrm{A}y", True, preamble))
+        lo, hi = _extent(glyphs)
+        _LINE[preamble] = hi.y - lo.y
+        for g in glyphs:
+            data = g.data
+            bpy.data.objects.remove(g, do_unlink=True)
+            bpy.data.curves.remove(data)
+    return _LINE[preamble]
+
+
 class Tex(Mob):
-    """A LaTeX expression. height is the whole expression's height in world units.
+    """A LaTeX expression.
+    height: in world units. size_by="ink" (default): the drawn expression is exactly that tall.
+    size_by="line": that is the height of a full line of text (capital to descender), so short
+    expressions keep their natural proportions: x, y and z come out the same size.
     orient: 'screen' (upright, facing -Y, the default camera direction) or 'flat'."""
 
-    def __init__(self, latex, height=0.5, color=None, theme=DEFAULT, orient="screen", math=True, depth=0.0):
+    def __init__(self, latex, height=0.5, color=None, theme=DEFAULT, orient="screen", math=True, depth=0.0,
+                 size_by="ink"):
         super().__init__("Tex")
         self.latex = latex
         glyphs = _import_glyphs(svg_for(latex, math, theme.tex_preamble))
-        lo, hi = Vector((1e9,) * 3), Vector((-1e9,) * 3)
-        for g in glyphs:
-            for c in g.bound_box:
-                w = g.matrix_world @ Vector(c)
-                lo, hi = Vector(map(min, lo, w)), Vector(map(max, hi, w))
+        lo, hi = _extent(glyphs)
         height *= theme.tex_scale
-        s = height / max(hi.y - lo.y, 1e-9)
+        ref = _line_height(theme.tex_preamble) if size_by == "line" else hi.y - lo.y
+        s = height / max(ref, 1e-9)
         mid = (lo + hi) / 2
         self.glyphs, self.glyph_mats = [], []
         for i, g in enumerate(glyphs):
             g.location -= mid
             g.data.fill_mode = "BOTH"
             g.data.extrude = depth / s if depth else 0.0
-            m = make(f"Tex.{i}", color or theme.text, look=theme.look)
+            m = make(f"Tex.{i}", color or theme.text, look=theme.look, glow=theme.text_glow)
             self._add(g, m)
             self.glyphs.append(g)
             self.glyph_mats.append(m)
         self.root.scale = (s, s, s)
         self.root.rotation_euler = ORIENT[orient]
-        self.width, self.height = (hi.x - lo.x) * s, height
+        self.width, self.height = (hi.x - lo.x) * s, (hi.y - lo.y) * s

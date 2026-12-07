@@ -12,7 +12,7 @@ import os
 import bpy
 from mathutils import Vector
 
-from . import config, fingerprint, render, report
+from . import config, effects, fingerprint, render, report
 from .geometry import empty, link
 from .keys import key
 from .theme import DEFAULT, rgba
@@ -231,6 +231,7 @@ class Scene:
         """Construct the scene and set the frame range. In Blender's Scripting tab, end your
         script with  MyScene().build()  to (re)build it live."""
         self.construct()
+        effects.finish(self)
         s = self.bscene
         s.frame_start, s.frame_end = 1, max(2, self.frame(max(self.t, self.t_end)))
         return self

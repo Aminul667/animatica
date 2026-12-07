@@ -58,6 +58,14 @@ Output: `media/<Scene>/<Scene>.blend`, `media/<Scene>/<quality>.mp4` (e.g. `1080
 
 In Blender's **Scripting** tab, end the script with `MyVideo().build()` to rebuild it live.
 
+## The look
+
+The default `Theme()` is the house look: pure white lines glowing softly on near-black, a dim white
+grid inside the axis ranges, a dark glossy floor under 3D axes (reflections), bloom and a vignette.
+Everything is a `Theme` field, e.g. `Theme(axis_glow=2, bloom=0, floor=False)`;
+`Theme(look="flat", bloom=0, vignette=1, floor=False)` gives plain graphics. `examples/showcase.py`
+shows it in 2D and 3D.
+
 ## Contents
 
 | Module | What |
@@ -67,6 +75,7 @@ In Blender's **Scripting** tab, end the script with `MyVideo().build()` to rebui
 | `tex.py` | `Tex`: LaTeX via latex + dvisvgm |
 | `animations.py` | `Create`, `FadeIn`, `FadeOut`, `MoveCamera`, `OrbitCamera` |
 | `theme.py` | colours, line width, flat/lit look: the visual identity |
+| `effects.py` | bloom + vignette (compositor), glossy floor; applied by `Scene.build()` |
 | `render.py` | engine/GPU setup, stills, MP4 |
 | `fingerprint.py` | scene fingerprint used to skip unchanged renders |
 | `config.py` | quality presets (l, p, m, h, k) |

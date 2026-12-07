@@ -34,12 +34,13 @@ class Axes(Mob):
                  color=None, colors=None, number_color=None, label_color=None,
                  grid=False, grid_major=True, grid_minor=True, grid_divisions=4,
                  grid_color=None, grid_minor_color=None,
-                 stroke=None, theme=DEFAULT, camera=None):
+                 stroke=None, theme=DEFAULT, camera=None, floor=None):
         """color: every axis; colors: one per axis, e.g. ("#E57373", "#81C784") (overrides color).
         number_color / label_color: default to the theme's number colour / each axis' colour.
         number_size / label_size: text heights; default to theme.number_size / theme.label_size.
         grid: draw a grid inside the axis ranges; grid_major / grid_minor switch the two line sets;
-        grid_divisions: minor lines per major step."""
+        grid_divisions: minor lines per major step.
+        floor: ThreeDAxes only, a dark glossy floor under the axes (default: theme.floor)."""
         super().__init__("Axes")
         self.theme = theme
         self.ranges = [tuple(x_range), tuple(y_range), tuple(z_range)][: self.dims]
@@ -48,9 +49,10 @@ class Axes(Mob):
         self.color = color or theme.axis
         self.axis_colors = [(colors[i] if colors and i < len(colors) else self.color) for i in range(self.dims)]
         stroke = stroke or theme.stroke
-        number_size = number_size or theme.number_size
-        label_size = label_size or theme.label_size
-        mats = [make(f"Axis{i}", c, look=theme.look) for i, c in enumerate(self.axis_colors)]
+        big = theme.text_3d if self.dims == 3 else 1.0           # 3D is seen from further away
+        number_size = number_size or theme.number_size * big
+        label_size = label_size or theme.label_size * big
+        mats = [make(f"Axis{i}", c, look=theme.look, glow=theme.axis_glow) for i, c in enumerate(self.axis_colors)]
         if self.dims == 3 and camera is None:
             camera = bpy.context.scene.camera                        # 3D text faces the scene camera
         cross = [_clamp(0, r[0], r[1]) for r in self.ranges]      # where the axes meet
@@ -87,7 +89,7 @@ class Axes(Mob):
                     frac = (t - lo) / (hi - lo)
                     self.ticks.append((tick, frac))
                     if numbers:
-                        n = Tex(self._number_tex(t, number_format), height=number_size,
+                        n = Tex(self._number_tex(t, number_format), height=number_size, size_by="line",
                                 color=number_color or theme.number_color or self.axis_colors[i], theme=theme)
                         n.root.location = c + self._number_offset(i, n)
                         if camera and self.dims == 3:
@@ -100,12 +102,19 @@ class Axes(Mob):
                 continue
             p = list(cross)
             p[i] = self.ranges[i][1]
-            lab = Tex(text, height=label_size, color=label_color or self.axis_colors[i], theme=theme)
+            lab = Tex(text, height=label_size, color=label_color or self.axis_colors[i], theme=theme,
+                      size_by="line")
             lab.root.location = Vector(self.c2l(*p)) + self._label_offset(i, lab)
             if camera and self.dims == 3:
                 lab.face_camera(camera)
             self.adopt(lab)
             self.labels.append(lab)
+        self.floor = None
+        if self.dims == 3 and (theme.floor if floor is None else floor):
+            from .effects import floor as make_floor
+            z0 = min(self.ranges[2][0], 0) * self.units[2]
+            self.floor = make_floor(z=z0 - 0.012)
+            self.floor.parent = self.root          # moves with the axes; visible from the start
 
     # ------------------------------------------------------------ styling
     def _number_tex(self, t, fmt):
@@ -148,7 +157,12 @@ class Axes(Mob):
     GAP = 0.1   # space between a tick/tip and its text, independent of the text size
 
     def _number_offset(self, i, tex):
-        """Numbers sit below horizontal axes and left of vertical ones, spaced by their own size."""
+        """Numbers sit below horizontal axes and left of vertical ones, spaced by their own size.
+        3D: numbers of x and y lie beside their axis on the floor (x: towards -y, y: towards -x)."""
+        if self.dims == 3 and i < 2:
+            side = self.GAP + 0.06 + max(tex.width, tex.height) / 2
+            lift = tex.height / 2 + 0.01
+            return Vector((0, -side, lift)) if i == 0 else Vector((-side, 0, lift))
         if self._world_axis(i) == 2:
             return Vector((-(0.06 + self.GAP + tex.width / 2), 0, 0))
         return Vector((0, 0, -(0.06 + self.GAP + tex.height / 2)))
@@ -159,6 +173,8 @@ class Axes(Mob):
         half = tex.height / 2 if w == 2 else tex.width / 2
         d = Vector((0, 0, 0))
         d[w] = self.GAP + half
+        if self.dims == 3 and w != 2:
+            d.z = tex.height / 2 + 0.01        # x and y labels sit on the floor, not in it
         return d
 
     # ------------------------------------------------------------ coordinates
@@ -207,6 +223,12 @@ class ThreeDAxes(Axes):
     dims = 3
 
 
+def _reach(v, c, lo, hi):
+    """How far v is from the crossing c, as a fraction of the range on its side (0 at c, 1 at the end)."""
+    side = (hi - c) if v >= c else (c - lo)
+    return abs(v - c) / side if side > 1e-9 else 0.0
+
+
 class Grid(Mob):
     """Grid lines inside the axis ranges: in the axes' plane for 2D axes, on the floor (z = 0)
     for ThreeDAxes. Usually made with Axes(grid=True); also usable on its own: Grid(ax).
@@ -217,13 +239,13 @@ class Grid(Mob):
         self.root.parent = axes.root
         self.axes = axes
         stroke = theme.stroke
-        mat_major = make("GridMajor", color or theme.grid, look=theme.look)
-        mat_minor = make("GridMinor", minor_color or theme.grid_minor, look=theme.look)
+        mat_major = make("GridMajor", color or theme.grid, look=theme.look, glow=theme.grid_glow)
+        mat_minor = make("GridMinor", minor_color or theme.grid_minor, look=theme.look, glow=theme.grid_minor_glow)
         (x0, x1, xs), (y0, y1, ys) = axes.ranges[0], axes.ranges[1]
         cx, cy = axes.cross[0], axes.cross[1]
         # 2D: slightly behind the axes (camera looks along +Y); 3D: just under the floor
         nudge = Vector((0, 0.01, 0)) if axes.dims == 2 else Vector((0, 0, -0.004))
-        self.lines = []      # (object, curve data, distance from centre 0..1)
+        self.lines = []      # (object, curve data, reach 0..1, where it crosses the axis 0..1)
 
         def values(lo, hi, step, skip_major):
             out = []
@@ -243,12 +265,14 @@ class Grid(Mob):
         for sx, sy, mat, width, skip in sets:
             for x in values(x0, x1, sx, skip):
                 if abs(x - cx) > 1e-9:
-                    self._line(axes.c2l(x, y0), axes.c2l(x, y1), width, mat, nudge, abs(x - cx) / max(x1 - x0, 1e-9))
+                    self._line(axes.c2l(x, y0), axes.c2l(x, y1), width, mat, nudge, _reach(x, cx, x0, x1),
+                               (cy - y0) / max(y1 - y0, 1e-9))
             for y in values(y0, y1, sy, skip):
                 if abs(y - cy) > 1e-9:
-                    self._line(axes.c2l(x0, y), axes.c2l(x1, y), width, mat, nudge, abs(y - cy) / max(y1 - y0, 1e-9))
+                    self._line(axes.c2l(x0, y), axes.c2l(x1, y), width, mat, nudge, _reach(y, cy, y0, y1),
+                               (cx - x0) / max(x1 - x0, 1e-9))
 
-    def _line(self, a, b, width, mat, nudge, dist):
+    def _line(self, a, b, width, mat, nudge, reach, frac=0.5):
         cu = bpy.data.curves.new("GridLine", "CURVE")
         cu.dimensions = "3D"
         cu.bevel_depth = width
@@ -260,16 +284,26 @@ class Grid(Mob):
         ob = bpy.data.objects.new("GridLine", cu)
         bpy.context.scene.collection.objects.link(ob)
         self._add(ob, mat)
-        self.lines.append((ob, cu, dist))
+        self.lines.append((ob, cu, reach, frac))
 
     def create(self, f0, f1, ease):
-        """Lines grow out from their middles, sweeping outward from the axes."""
+        """The grid expands out of the axes as one rectangle: every line spans the rectangle's
+        current width and appears when the rectangle's edge reaches it."""
         span = f1 - f0
-        for ob, cu, dist in self.lines:
-            s = f0 + round(dist * span * 0.45)
-            e = max(s + 2, s + round(span * 0.55))
+
+        def edge_time(reach):                 # when the eased edge has travelled `reach` (0..1)
+            if ease == "linear":
+                return reach
+            lo, hi = 0.0, 1.0                 # smooth ease ~ smoothstep: invert 3u^2 - 2u^3
+            for _ in range(30):
+                mid = (lo + hi) / 2
+                lo, hi = (mid, hi) if 3 * mid * mid - 2 * mid ** 3 < reach else (lo, mid)
+            return lo
+
+        for ob, cu, reach, frac in self.lines:
+            s = f0 + round(edge_time(reach) * span)
             self._visible(s, True, [ob])
-            key(cu, "bevel_factor_start", s, 0.5, ease)
-            key(cu, "bevel_factor_end", s, 0.5, ease)
-            key(cu, "bevel_factor_start", e, 0.0, ease)
-            key(cu, "bevel_factor_end", e, 1.0, ease)
+            key(cu, "bevel_factor_start", f0, frac, ease)
+            key(cu, "bevel_factor_end", f0, frac, ease)
+            key(cu, "bevel_factor_start", f1, 0.0, ease)
+            key(cu, "bevel_factor_end", f1, 1.0, ease)

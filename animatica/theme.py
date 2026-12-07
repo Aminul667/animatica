@@ -35,21 +35,33 @@ TIPS = ("triangle", "slim", "chevron", "dot", "none")
 
 @dataclass
 class Theme:
-    background: str = "#10131C"
-    text: str = "#ECEFF4"
-    axis: str = "#9AA3B5"
-    grid: str = "#2E3547"         # major grid lines
-    grid_minor: str = "#1B2030"   # minor grid lines
-    palette: list = field(default_factory=lambda: ["#4FC3F7", "#FFB74D", "#81C784", "#E57373", "#BA68C8"])
-    look: str = "flat"            # "flat": unlit, graphic colours | "lit": shaded by the scene lights
-    stroke: float = 0.018         # default line radius (world units)
+    """The default is the house look: pure white lines that glow softly on near-black, a dim white
+    grid, a dark glossy floor under 3D axes. Theme(look="flat", bloom=0, ...) gives plain graphics."""
+    background: str = "#060607"
+    text: str = "#FFFFFF"
+    axis: str = "#FFFFFF"
+    grid: str = "#FFFFFF"         # major grid lines (dimmed by grid_glow)
+    grid_minor: str = "#FFFFFF"   # minor grid lines (dimmed by grid_minor_glow)
+    palette: list = field(default_factory=lambda: ["#FFFFFF", "#FFD27A", "#8FD3FF", "#FF8F8F", "#A8E6A1"])
+    look: str = "glow"            # "glow": self-lit, brighter than white, bloom | "flat": unlit | "lit": shaded
+    stroke: float = 0.011         # default line radius (world units)
     tex_scale: float = 1.0        # multiplies every Tex height
-    font: str = "libertine"       # key of FONTS (chosen house style, option B)
+    font: str = "libertine"       # key of FONTS (house style, option B)
     tip: str = "slim"             # axis/arrow tip style, one of TIPS
-    number_size: float = 0.094    # axis numbers height (world units); Axes(number_size=) overrides
-    label_size: float = 0.19      # axis labels (x, y, z) height; Axes(label_size=) overrides
+    number_size: float = 0.13     # axis numbers: line height (world units); Axes(number_size=) overrides
+    label_size: float = 0.36      # axis labels (x, y, z): line height; Axes(label_size=) overrides
+    text_3d: float = 1.8          # ThreeDAxes numbers and labels are this much bigger (seen from further away)
     number_italic: bool = True    # italic axis numbers
-    number_color: str = "#7D8597" # dimmer than the axis lines; None = same as the axis colour
+    number_color: str = "#FFFFFF" # None = same as the axis colour
+    # brightness of each kind of line (look="glow"; 1 = exactly the colour, more = glows)
+    axis_glow: float = 3.0
+    text_glow: float = 1.15
+    grid_glow: float = 0.22
+    grid_minor_glow: float = 0.08
+    # after-effects (compositor), 0 = off
+    bloom: float = 0.9            # glow around everything brighter than white
+    vignette: float = 0.55        # brightness left in the corners (1 = no vignette)
+    floor: bool = True            # dark glossy floor under ThreeDAxes (reflections)
 
     @property
     def tex_preamble(self):

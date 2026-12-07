@@ -1,4 +1,5 @@
-"""Comparison of four visual directions (colours + lit 3D pipes), to choose the new house look.
+"""ARCHIVE (the chosen look is now the package default, see showcase.py).
+Comparison of four visual directions (colours + lit 3D pipes), to choose the new house look.
 Nothing here is in the package yet: the 3D "pipe" styling is done by dress_3d() below.
 
     animatica look_compare.py -a -s          one still per look, 3D and 2D
@@ -11,21 +12,25 @@ from mathutils import Vector
 from animatica import *  # noqa: F403
 from animatica.materials import make
 
+# these candidates predate the glow default: plain look, no after-effects, the old sizes
+OLD = dict(look="flat", bloom=0, vignette=1, floor=False, stroke=0.018, number_size=0.094, label_size=0.19,
+           text_3d=1.0)
+
 LOOKS = {
     "Paper": dict(
-        theme=Theme(background="#F3EEE4", text="#2B2A28", axis="#2B2A28", grid="#D6CDBE", grid_minor="#E6DFD3",
+        theme=Theme(**OLD, background="#F3EEE4", text="#2B2A28", axis="#2B2A28", grid="#D6CDBE", grid_minor="#E6DFD3",
                     number_color="#77716A", palette=["#C8553D", "#2A9D8F", "#3D5A80", "#E0A93B"]),
         sun=2.2, shadow=0.72),
     "Studio": dict(
-        theme=Theme(background="#C7CACF", text="#1F2329", axis="#2E3440", grid="#B0B4BB", grid_minor="#BBBEC4",
+        theme=Theme(**OLD, background="#C7CACF", text="#1F2329", axis="#2E3440", grid="#B0B4BB", grid_minor="#BBBEC4",
                     number_color="#4E545D", palette=["#D1495B", "#00798C", "#EDAE49", "#30638E"]),
         sun=2.6, shadow=0.62),
     "Blueprint": dict(
-        theme=Theme(background="#14294A", text="#F1E9DA", axis="#F1E9DA", grid="#294470", grid_minor="#1D3660",
+        theme=Theme(**OLD, background="#14294A", text="#F1E9DA", axis="#F1E9DA", grid="#294470", grid_minor="#1D3660",
                     number_color="#A9B4C7", palette=["#F4A259", "#F1E9DA", "#8CB8E8", "#E86A5C"]),
         sun=2.4, shadow=0.55),
     "Dusk": dict(
-        theme=Theme(background="#251B20", text="#F2E6DA", axis="#CDB8A6", grid="#3B2D32", grid_minor="#2F2328",
+        theme=Theme(**OLD, background="#251B20", text="#F2E6DA", axis="#CDB8A6", grid="#3B2D32", grid_minor="#2F2328",
                     number_color="#A08E84", palette=["#D98B5F", "#9DB59A", "#E86F68", "#E9C46A"]),
         sun=2.4, shadow=0.5),
 }
@@ -155,7 +160,8 @@ def dress_3d(scene, ax, look):
 
 # ---------------------------------------------------------------- Neon: glowing white axes, blue grid, glossy floor
 NEON = Theme(background="#04060D", text="#FFFFFF", axis="#FFFFFF", grid="#FFFFFF", grid_minor="#FFFFFF",
-             number_color="#FFFFFF", palette=["#FFFFFF"], stroke=0.011)      # pure white, thin lines
+             number_color="#FFFFFF", palette=["#FFFFFF"], stroke=0.011, floor=False, bloom=0, vignette=1,
+             number_size=0.094, label_size=0.19, text_3d=1.0)      # pure white, thin lines
 LOOKS["Neon"] = dict(theme=NEON, neon=True)
 
 

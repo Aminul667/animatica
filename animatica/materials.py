@@ -4,8 +4,9 @@ import bpy
 from .theme import rgba
 
 
-def make(name, color, look="flat", alpha=1.0, roughness=0.45, metallic=0.0, attribute=None):
-    """look='flat': unlit graphic colour (emission only). look='lit': shaded, slight glow.
+def make(name, color, look="flat", alpha=1.0, roughness=0.45, metallic=0.0, attribute=None, glow=1.0):
+    """look='flat': unlit graphic colour (emission only). look='glow': the same, at `glow` times the
+    brightness (above 1 it blooms). look='lit': shaded, slight glow.
     attribute: colour attribute name to use instead of a flat colour (e.g. height colouring)."""
     m = bpy.data.materials.new(name)
     m.use_nodes = True
@@ -13,13 +14,13 @@ def make(name, color, look="flat", alpha=1.0, roughness=0.45, metallic=0.0, attr
     b = nt.nodes["Principled BSDF"]
     ek = "Emission Color" if "Emission Color" in b.inputs else "Emission"
     c = rgba(color)
-    if look == "flat":
+    if look in ("flat", "glow"):
         b.inputs["Base Color"].default_value = (0, 0, 0, 1)
         b.inputs["Roughness"].default_value = 1.0
         if "Specular IOR Level" in b.inputs:
             b.inputs["Specular IOR Level"].default_value = 0.0
         b.inputs[ek].default_value = c
-        b.inputs["Emission Strength"].default_value = 1.0
+        b.inputs["Emission Strength"].default_value = glow if look == "glow" else 1.0
     else:
         b.inputs["Base Color"].default_value = c
         b.inputs["Roughness"].default_value = roughness
@@ -30,7 +31,7 @@ def make(name, color, look="flat", alpha=1.0, roughness=0.45, metallic=0.0, attr
         at = nt.nodes.new("ShaderNodeAttribute")
         at.attribute_name = attribute
         nt.links.new(at.outputs["Color"], b.inputs[ek])
-        if look != "flat":
+        if look == "lit":
             nt.links.new(at.outputs["Color"], b.inputs["Base Color"])
     b.inputs["Alpha"].default_value = alpha
     m.use_backface_culling = False
