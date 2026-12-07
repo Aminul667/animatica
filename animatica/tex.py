@@ -7,7 +7,7 @@ import subprocess
 import tempfile
 
 import bpy
-from mathutils import Vector
+from mathutils import Matrix, Vector
 
 from .materials import make
 from .mob import Mob
@@ -67,6 +67,22 @@ def _import_glyphs(svg):
     return new
 
 
+def _center_origin(g):
+    """Put a glyph's origin at its own centre (so it can be moved and scaled as one symbol)."""
+    if g.data.users > 1:
+        g.data = g.data.copy()
+    c = sum((Vector(v) for v in g.bound_box), Vector()) / 8
+    g.data.transform(Matrix.Translation(-c))
+    g.location += g.matrix_basis.to_3x3() @ c
+
+
+def _signature(g):
+    """What a glyph looks like (ignoring position and size), to recognise the same symbol."""
+    pts = sum(len(sp.bezier_points) + len(sp.points) for sp in g.data.splines)
+    d = g.dimensions
+    return (len(g.data.splines), pts, round(d.x / max(d.y, 1e-9), 1))
+
+
 def _extent(glyphs):
     lo, hi = Vector((1e9,) * 3), Vector((-1e9,) * 3)
     for g in glyphs:
@@ -95,13 +111,14 @@ def _line_height(preamble):
 
 class Tex(Mob):
     """A LaTeX expression.
-    height: in world units. size_by="ink" (default): the drawn expression is exactly that tall.
-    size_by="line": that is the height of a full line of text (capital to descender), so short
-    expressions keep their natural proportions: x, y and z come out the same size.
+    height: the font size in world units: the height of a full line of text (capital to descender),
+    so every Tex with the same height has the same letter size (x, y and z match; morphing one
+    equation into another keeps the symbols' size). size_by="ink": instead, the drawn expression
+    itself is exactly `height` tall.
     orient: 'screen' (upright, facing -Y, the default camera direction) or 'flat'."""
 
     def __init__(self, latex, height=0.5, color=None, theme=DEFAULT, orient="screen", math=True, depth=0.0,
-                 size_by="ink"):
+                 size_by="line"):
         super().__init__("Tex")
         self.latex = latex
         glyphs = _import_glyphs(svg_for(latex, math, theme.tex_preamble))
@@ -111,8 +128,10 @@ class Tex(Mob):
         s = height / max(ref, 1e-9)
         mid = (lo + hi) / 2
         self.glyphs, self.glyph_mats = [], []
+        self.signatures = [_signature(g) for g in glyphs]       # measured while still evaluated
         for i, g in enumerate(glyphs):
             g.location -= mid
+            _center_origin(g)
             g.data.fill_mode = "BOTH"
             g.data.extrude = depth / s if depth else 0.0
             m = make(f"Tex.{i}", color or theme.text, look=theme.look, glow=theme.text_glow)

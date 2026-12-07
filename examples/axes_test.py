@@ -9,7 +9,6 @@ mixing sequential timing and timestamps.
 """
 
 from animatica import *  # noqa: F403
-from mathutils import Vector
 
 
 class AxesTest(Scene):
@@ -26,14 +25,13 @@ class AxesTest(Scene):
         self.mark("axes drawn")
 
         # 4.0 s (timestamp) - a point and its label, placed with maths coordinates
-        point = Tex(r"\bullet", height=0.16, color=DEFAULT.color(1)).move_to(ax.c2p(3, 2))
-        label = Tex(r"(3,\,2)", height=0.32, color=DEFAULT.color(1)).move_to(ax.c2p(3, 2) + Vector((0.55, 0, 0.3)))
-        self.play(FadeIn(point), FadeIn(label, shift=(0, 0, 0.2)), at=4.0, duration=0.6)
+        point = ax.dot(3, 2, label=r"(3,\,2)")
+        self.play(Create(point), at=4.0, duration=0.6)
         self.mark("point shown")
 
         # hold, then everything fades out together
         self.wait(1.5)
-        self.play(FadeOut(title), FadeOut(ax), FadeOut(point), FadeOut(label), duration=0.8)
+        self.play(FadeOut(title), FadeOut(ax), FadeOut(point), duration=0.8)
         self.wait(0.3)
 
 

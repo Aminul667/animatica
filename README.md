@@ -42,6 +42,16 @@ s = ax.surface(lambda x, y: math.sin(x) * math.cos(y))     # opacity=, wire=, wi
 self.play(Create(s), duration=3)
 ```
 
+Equations write themselves in and morph into each other (`Tex(height=)` is the font size, so
+equations of the same height have the same letter size):
+
+```python
+eq1 = Tex(r"(a+b)^2", height=0.7)
+self.play(Write(eq1), duration=1.5)                         # symbols light up left to right
+eq2 = Tex(r"a^2 + 2ab + b^2", height=0.7).move_to(eq1.root.location)
+self.play(Transform(eq1, eq2), duration=1.6)               # shared symbols glide (along arcs) to their places
+```
+
 3D: the camera frames things for you and moves along arcs.
 
 ```python
@@ -100,7 +110,7 @@ shows it in 2D and 3D.
 | `surface.py` | `Surface`: `ax.surface(f)` |
 | `plot.py` | `Graph`: `ax.plot(f)`, `ax.plot_parametric(f)` |
 | `tex.py` | `Tex`: LaTeX via latex + dvisvgm |
-| `animations.py` | `Create`, `FadeIn`, `FadeOut`, `MoveCamera`, `OrbitCamera` |
+| `animations.py` | `Create`, `FadeIn`, `FadeOut`, `Write`, `Transform`, `MoveCamera`, `OrbitCamera` |
 | `theme.py` | colours, line width, flat/lit look: the visual identity |
 | `effects.py` | bloom + vignette (compositor), glossy floor; applied by `Scene.build()` |
 | `render.py` | engine/GPU setup, stills, MP4 |
