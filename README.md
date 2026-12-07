@@ -43,11 +43,11 @@ r = ax.riemann(lambda x: x**2, 0, 1, n=2)                  # rectangles (side="r
 self.play(Create(r))                                       # they grow up from the axis, left to right
 finer = ax.riemann(lambda x: x**2, 0, 1, n=10)
 self.play(Refine(r, finer))                                # each rectangle splits, the tops settle
-tri = ax.polygon([(-1, 1), (1, 1), (0, 0)], color=DEFAULT["orange"])   # Create unfolds it from its first edge
+tri = ax.polygon([(-1, 1), (1, 1), (0, 0)], color=DEFAULT["highlight"])   # Create unfolds it from its first edge
 ```
 
-Colour part of an equation with the theme's named colours (`green`, `red`, `blue`, `purple`,
-`orange`, `white`): `Tex(r"\int_0^1 x^2\,dx = \color{orange}{?}")`. In Python, `DEFAULT["orange"]`.
+Colour part of an equation with the theme's named colours (`green`, `gold`, `blue`, `pink`,
+`purple`, `white`, `highlight`): `Tex(r"\int_0^1 x^2\,dx = \color{highlight}{?}")`.
 
 Surfaces (ThreeDAxes): a translucent skin with mesh lines that rises out of the floor:
 
@@ -117,28 +117,30 @@ In Blender's **Scripting** tab, end the script with `MyVideo().build()` to rebui
 
 ## The look
 
-The default `Theme()` is the house look, **Whiteboard**: marker colours on an off-white board
-(`#FAFAF8`), near-black axes and text (`#222222`), a light grey grid (`#E6E6E6`), no glow. Curves,
-points and vectors take the accents in this order (red is never next to green, so colour-blind
-viewers can tell neighbouring curves apart):
+The default `Theme()` is the house look, **Jewel with glow**: white axes and text on near-black
+(`#060607`), lines that glow softly with a halo, a faint white grid, darkened corners and a glossy
+floor under 3D axes. Curves, points and vectors take gem tones in this order (green is never next
+to pink, so colour-blind viewers can tell neighbouring curves apart):
 
 | order | colour | name in Tex / `DEFAULT[...]` |
 |---|---|---|
-| 1 | `#D64545` | `red` |
-| 2 | `#1F77D0` | `blue` |
-| 3 | `#D96C12` | `orange` |
-| 4 | `#7E57C2` | `purple` |
-| 5 | `#2E9E5B` | `green` |
+| 1 | `#2FBF71` | `green` |
+| 2 | `#FFD166` | `gold` |
+| 3 | `#3AA0D8` | `blue` |
+| 4 | `#EF476F` | `pink` |
+| 5 | `#9B5DE5` | `purple` |
+
+One colour is the **highlight** (`Theme.highlight`, default `gold`): Riemann rectangles use it, and
+equations can too: `Tex(r"\int_0^1 x^2\,dx = \color{highlight}{?}")`; in Python `DEFAULT["highlight"]`.
 
 Everything is a `Theme` field. Objects use the shared `DEFAULT` theme, so changing it at the top of
 a file changes the whole video:
 
 ```python
-DEFAULT.update(**GLOW)            # dark background with glowing lines, halo, darkened corners, glossy 3D floor
-DEFAULT.update(background="#FFFFFF")
+DEFAULT.update(look="flat", bloom=0, vignette=1, floor=False)   # no glow
+DEFAULT.update(highlight="pink")
 ```
 
-Glow needs a dark background, so `GLOW` also switches to near-black with white axes and text.
 `docs/palettes.html` compares other palettes (dark, light and coloured backgrounds).
 
 `examples/plain.py` shows the default look, `examples/showcase.py` the glowing one.

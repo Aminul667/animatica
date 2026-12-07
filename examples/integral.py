@@ -19,7 +19,7 @@ from mathutils import Vector
 
 from animatica import *  # noqa: F403
 
-ORANGE = DEFAULT["orange"]
+ORANGE = DEFAULT["highlight"]
 
 
 def f(x):
@@ -56,7 +56,7 @@ class DefiniteIntegral(Scene):
         area = ax.area(f, 0, 1, color=curve.color)
         edge = DashedLine(ax.c2l(1, 0), ax.c2l(1, 1), parent=ax.root, theme=ax.theme)
         self.play(Create(area), Create(edge), at=2.6, duration=1.6)
-        integral = Tex(r"\int_0^1 x^2\,dx = \color{orange}{?}", height=0.8).move_to((3.4, 0, 2.7))
+        integral = Tex(r"\int_0^1 x^2\,dx = \color{highlight}{?}", height=0.8).move_to((3.4, 0, 2.7))
         self.play(Write(integral), at=3.4, duration=1.8)
 
         # ---------------------------------------------------------------- 5.5 s: two rectangles
@@ -96,7 +96,7 @@ class DefiniteIntegral(Scene):
         a_val = self.swap(a_val, r"\tfrac13", a_left, -0.3, at=32.0, height=0.85)
 
         # ---------------------------------------------------------------- 34 s: that is the integral
-        result = Tex(r"\int_0^1 x^2\,dx = \color{orange}{\tfrac13}", height=0.8).move_to((3.4, 0, 2.7))
+        result = Tex(r"\int_0^1 x^2\,dx = \color{highlight}{\tfrac13}", height=0.8).move_to((3.4, 0, 2.7))
         self.play(Transform(integral, result), at=34.0, duration=1.4)
         self.play(FadeOut(n_label), FadeOut(n_val), FadeOut(a_label), FadeOut(a_val), at=35.6, duration=0.8)
         self.play(FadeOut(ax), FadeOut(curve), FadeOut(label), FadeOut(smooth), FadeOut(edge), FadeOut(result),
@@ -109,7 +109,7 @@ class DefiniteIntegral(Scene):
         parabola = pa.plot(f)
         self.play(Create(parabola), at=41.8, duration=1.6)
         chords = [(-1.0, 1.0)]
-        colors = [ORANGE, DEFAULT["purple"], DEFAULT["blue"], DEFAULT["red"]]
+        colors = [ORANGE, DEFAULT.color(5), DEFAULT.color(3), DEFAULT.color(4)]
         tris = []
         at = 43.6
         for gen, color in enumerate(colors):
@@ -130,7 +130,7 @@ class DefiniteIntegral(Scene):
         self.play(Write(s1), at=50.4, duration=1.4)
         s2 = Tex(r"\int_0^1 x^2\,dx = \left[\frac{x^3}{3}\right]_0^1", height=1.0).move_to((0, 0, 0.2))
         self.play(Transform(s1, s2), at=52.6, duration=1.5)
-        s3 = Tex(r"\int_0^1 x^2\,dx = \left[\frac{x^3}{3}\right]_0^1 = \color{orange}{\frac13}",
+        s3 = Tex(r"\int_0^1 x^2\,dx = \left[\frac{x^3}{3}\right]_0^1 = \color{highlight}{\frac13}",
                  height=1.0).move_to((0, 0, 0.2))
         self.play(Transform(s2, s3), at=55.6, duration=1.5)
         self.wait(60.0 - self.t)

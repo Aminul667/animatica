@@ -201,7 +201,7 @@ class Axes(Mob):
         return Area(self, fn, a, b, color=color, opacity=opacity)
 
     def riemann(self, fn, a, b, n, side="right", color=None, opacity=0.35, stroke=None):
-        """n rectangles approximating the area under fn on [a, b] (default colour: orange).
+        """n rectangles approximating the area under fn on [a, b] (default colour: the theme's highlight).
         .total is their area. Create grows them; Refine(r, ax.riemann(..., n=more)) splits them."""
         from .regions import Riemann
         return Riemann(self, fn, a, b, n, side=side, color=color, opacity=opacity, stroke=stroke)

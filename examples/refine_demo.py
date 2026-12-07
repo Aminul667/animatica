@@ -19,11 +19,11 @@ class RefineDemo(Scene):
         self.add(ax)
         curve = ax.plot(f)
         self.add(curve)
-        r = ax.riemann(f, 0, 1, n=2, color=DEFAULT["orange"])
+        r = ax.riemann(f, 0, 1, n=2)
         self.play(Create(r), duration=1.2)
         self.wait(0.5)
         for n in (4, 10):
-            finer = ax.riemann(f, 0, 1, n=n, color=DEFAULT["orange"])
+            finer = ax.riemann(f, 0, 1, n=n)
             self.play(Refine(r, finer), duration=2.0)
             r = finer
             self.wait(0.6)

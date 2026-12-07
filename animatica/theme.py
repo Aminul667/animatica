@@ -35,22 +35,24 @@ TIPS = ("triangle", "slim", "chevron", "dot", "none")
 
 @dataclass
 class Theme:
-    """The default is the house look, Whiteboard: marker colours on an off-white board, near-black
-    axes and text, a light grey grid, no glow (glow needs a dark background: see GLOW). Curves take red, blue, orange, purple, green in turn
-    (red never next to green, so colour-blind viewers can tell neighbours apart)."""
-    background: str = "#FAFAF8"
-    text: str = "#222222"
-    axis: str = "#222222"
-    grid: str = "#E6E6E6"         # major grid lines
-    grid_minor: str = "#E6E6E6"   # minor grid lines
-    # named colours, usable in Tex as \color{orange}{...} / \textcolor{green}{...}
-    named: dict = field(default_factory=lambda: {"white": "#FFFFFF", "black": "#222222", "green": "#2E9E5B",
-                                                 "blue": "#1F77D0", "orange": "#D96C12", "purple": "#7E57C2",
-                                                 "red": "#D64545"})
-    # palette[0] is the axes' colour; curves, dots and vectors take the rest in turn (red first)
-    palette: list = field(default_factory=lambda: ["#222222", "#D64545", "#1F77D0", "#D96C12", "#7E57C2",
-                                                   "#2E9E5B"])
-    look: str = "flat"            # "flat": exactly the colours | "glow": self-lit, brighter than white | "lit": shaded
+    """The default is the house look, Jewel with glow: white axes and text on near-black, lines
+    that glow softly, a faint grid, gem-tone curves (green, gold, blue, pink, purple: green never
+    next to pink/red, so colour-blind viewers can tell neighbours apart) and gold highlights."""
+    background: str = "#060607"
+    text: str = "#FFFFFF"
+    axis: str = "#FFFFFF"
+    grid: str = "#FFFFFF"         # major grid lines (dimmed by grid_glow under glow)
+    grid_minor: str = "#FFFFFF"   # minor grid lines (dimmed by grid_minor_glow)
+    # named colours, usable in Tex as \color{gold}{...} / \textcolor{green}{...}
+    named: dict = field(default_factory=lambda: {"white": "#FFFFFF", "green": "#2FBF71", "gold": "#FFD166",
+                                                 "blue": "#3AA0D8", "pink": "#EF476F", "purple": "#9B5DE5"})
+    # palette[0] is the axes' colour; curves, dots and vectors take the rest in turn (green first)
+    palette: list = field(default_factory=lambda: ["#FFFFFF", "#2FBF71", "#FFD166", "#3AA0D8", "#EF476F",
+                                                   "#9B5DE5"])
+    # the one colour for what matters: Riemann rectangles by default, and \color{highlight}{...}
+    # in Tex. A name from `named` or a hex colour.
+    highlight: str = "gold"
+    look: str = "glow"            # "flat": exactly the colours | "glow": self-lit, brighter than white | "lit": shaded
     stroke: float = 0.011         # default line radius (world units)
     tex_scale: float = 1.0        # multiplies every Tex height
     font: str = "libertine"       # key of FONTS (house style, option B)
@@ -60,7 +62,7 @@ class Theme:
     text_3d: float = 1.8          # ThreeDAxes numbers are this much bigger (3D is seen from further away)
     label_3d: float = 1.15        # ThreeDAxes labels (x, y, z) and point labels: this much bigger
     number_italic: bool = True    # italic axis numbers
-    number_color: str = "#222222" # None = same as the axis colour
+    number_color: str = "#FFFFFF" # None = same as the axis colour
     # brightness of each kind of line, used by look="glow" (1 = exactly the colour, more = glows)
     axis_glow: float = 3.0
     text_glow: float = 1.15
@@ -70,19 +72,24 @@ class Theme:
     plot_stroke: float = 1.5      # graph line radius, times stroke
     surface_glow: float = 0.9     # surface skin (ax.surface); its silhouette glows brighter
     # after-effects (compositor), 0 = off
-    bloom: float = 0.0            # glow around everything brighter than white (GLOW: 0.9)
-    vignette: float = 1.0         # brightness left in the corners (1 = no vignette; GLOW: 0.55)
-    floor: bool = False           # dark glossy floor under ThreeDAxes (reflections)
+    bloom: float = 0.9            # glow around everything brighter than white (GLOW: 0.9)
+    vignette: float = 0.55        # brightness left in the corners (1 = no vignette; GLOW: 0.55)
+    floor: bool = True            # dark glossy floor under ThreeDAxes (reflections)
 
     @property
     def tex_preamble(self):
         font = FONTS.get(self.font, self.font)   # a raw preamble string also works
-        cols = "".join(rf"\definecolor{{{k}}}{{HTML}}{{{v.lstrip('#').upper()}}}" for k, v in self.named.items())
+        named = dict(self.named, highlight=self.highlight_color)
+        cols = "".join(rf"\definecolor{{{k}}}{{HTML}}{{{v.lstrip('#').upper()}}}" for k, v in named.items())
         return font + "\n" + r"\usepackage{xcolor}" + cols
 
+    @property
+    def highlight_color(self):
+        return self.named.get(self.highlight, self.highlight)
+
     def __getitem__(self, name):
-        """theme["orange"] -> the theme's orange."""
-        return self.named[name]
+        """theme["gold"] -> the theme's gold; theme["highlight"] -> the highlight colour."""
+        return self.highlight_color if name == "highlight" else self.named[name]
 
     def color(self, i):
         return self.palette[i % len(self.palette)]

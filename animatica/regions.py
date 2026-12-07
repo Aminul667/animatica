@@ -148,7 +148,7 @@ class Riemann(_Region):
         self.root.parent = axes.root
         th = axes.theme
         self.axes, self.fn, self.a, self.b, self.n, self.side = axes, fn, a, b, n, side
-        self._setup(th, color or axes.theme.named.get("orange", axes.next_color()), opacity, name)
+        self._setup(th, color or axes.theme.highlight_color, opacity, name)
         w = stroke if stroke is not None else th.stroke * (1.2 if n <= 20 else 0.7 if n <= 60 else 0.4)
         base = axes.cross[1]
         y0, y1 = axes.ranges[1][:2]
