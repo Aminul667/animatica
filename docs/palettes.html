@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Animatica colour palettes</title>
+<meta name="claude:search" content="A chooser for the background, axis and curve colours of maths videos, on dark, light and coloured backgrounds. Click a palette to see it on a large preview of axes, curves, Riemann rectangles and an equation, and switch the preview to colour-blind simulation. Each palette card shows its swatches, a small chart and the result of a colour-blindness check, with the Python line to use it.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Crimson+Pro:ital,wght@0,400;0,600;1,400&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a colour proof sheet for a video studio, quiet and exact
+   IDEA a printer's proof: the real frame large, each candidate ink pulled beside it
+   PICTURE a big frame drawn like the video (axes, three curves, rectangles, equation) in the chosen palette
+   COLOUR the video's own ground #060607, white ink, grey rules; only the palettes bring colour
+   TYPE Crimson Pro for the maths and titles (close to the video's Libertine) + Inter for labels
+   LAYOUT laptop: title row, frame left two-thirds with details right; cards in a grid below; phone: stacked */
+:root{color-scheme:dark;--bg:#060607;--panel:#0f0f12;--line:#26262c;--ink:#f4f4f6;--mute:#a1a1aa}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:var(--bg);color:var(--ink)}
+body{font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(24px,4vw,56px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font:600 clamp(32px,4.4vw,48px)/1.05 "Crimson Pro",Georgia,serif;letter-spacing:-.02em;margin:0 0 8px;text-wrap:balance}
+.lede{color:var(--mute);margin:0 0 24px;max-width:66ch}
+.top{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:24px;align-items:stretch}
+.frame{position:relative;align-self:start;width:100%;aspect-ratio:16/9;background:#060607;border:1px solid var(--line);border-radius:6px;overflow:hidden}
+.frame svg{position:absolute;inset:0;width:100%;height:100%}
+.side{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:20px;display:flex;flex-direction:column;gap:14px}
+.side h2{font:600 28px/1.1 "Crimson Pro",Georgia,serif;margin:0}
+.side p{margin:0;color:var(--mute)}
+.sw{display:flex;gap:6px;flex-wrap:wrap}
+.chip{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--mute);width:calc(50% - 3px)}
+.chip i{width:22px;height:22px;border-radius:4px;flex:none}
+.chip code{color:var(--ink)}
+.check{font-size:14px;padding:8px 10px;border-radius:4px;background:#16161a;border:1px solid var(--line)}
+.check b{font-weight:600}
+.ok{color:#7ee2a8}.warn{color:#ffd27a}.bad{color:#ff8f8f}
+.seg{display:flex;border:1px solid var(--line);border-radius:6px;overflow:hidden}
+.seg button{flex:1;min-height:44px;background:transparent;color:var(--mute);border:0;font:600 13px Inter,sans-serif;cursor:pointer}
+.seg button[aria-pressed=true]{background:#24242a;color:var(--ink)}
+.seg button:focus-visible,.card:focus-visible,.copy:focus-visible{outline:2px solid #fff;outline-offset:2px}
+pre{margin:0;background:#0a0a0c;border:1px solid var(--line);border-radius:4px;padding:10px;font:13px/1.5 ui-monospace,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
+.copy{align-self:flex-start;min-height:44px;padding:0 16px;background:#f4f4f6;color:#060607;border:0;border-radius:4px;font:600 14px Inter,sans-serif;cursor:pointer}
+h4{font:600 15px/1.2 Inter,sans-serif;color:var(--mute);margin:22px 0 10px}
+h3{font:600 26px/1.1 "Crimson Pro",Georgia,serif;margin:0 0 14px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:16px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:14px;cursor:pointer;text-align:left;color:var(--ink);font:inherit;display:flex;flex-direction:column;gap:10px}
+.card[aria-pressed=true]{border-color:#f4f4f6;box-shadow:0 0 0 1px #f4f4f6 inset}
+.card .name{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.card .name b{font:600 22px/1 "Crimson Pro",Georgia,serif}
+.card .name span{font-size:13px;white-space:nowrap}
+.bar{display:flex;height:14px;border-radius:3px;overflow:hidden;gap:2px}
+.bar i{flex:1}
+.mini{position:relative;height:120px;background:#060607;border-radius:4px}
+.mini svg{position:absolute;inset:0;width:100%;height:100%}
+.card small{color:var(--mute);font-size:13px;line-height:1.4}
+.note{color:var(--mute);font-size:14px;max-width:80ch;margin:20px 0 0}
+@media(max-width:1000px){.top{grid-template-columns:minmax(0,1fr)}}
+</style>
+</head>
+<body>
+<div class="band"><div class="wrap">
+<h1>Pick the colours for the videos</h1>
+<p class="lede">Each palette sets the background, the axes and text, the grid and five accent colours used in order for curves. One accent is the highlight, used for rectangles and the numbers that change. Click a palette to see it in a video frame.</p>
+<div class="top">
+  <div class="frame"><svg id="big" role="img" aria-label="Preview frame in the chosen palette"></svg></div>
+  <div class="side">
+    <h2 id="pname"></h2>
+    <p id="pdesc"></p>
+    <div class="sw" id="pchips"></div>
+    <div class="check" id="pcheck"></div>
+    <div class="seg" role="group" aria-label="Preview vision">
+      <button id="v-normal" aria-pressed="true">Normal</button>
+      <button id="v-deutan" aria-pressed="false">Deuteranopia</button>
+      <button id="v-protan" aria-pressed="false">Protanopia</button>
+    </div>
+    <pre id="code"></pre>
+    <button class="copy" id="copy">Copy settings</button>
+  </div>
+</div>
+</div></div>
+<div class="band" style="padding-top:0"><div class="wrap">
+<h3>All palettes</h3>
+<div id="cards"></div>
+<p class="note">Colour-blind check: how far apart neighbouring colours stay for viewers with red-green colour blindness (difference of 8 or more passes, 6 to 8 is borderline, below 6 fails), measured on the video's background. Every palette is checked against its own background, and every colour stands out from it.</p>
+</div></div>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <filter id="f-deutan" color-interpolation-filters="linearRGB"><feColorMatrix type="matrix" values="0.367322 0.860646 -0.227968 0 0  0.280085 0.672501 0.047413 0 0  -0.011820 0.042940 0.968881 0 0  0 0 0 1 0"/></filter>
+  <filter id="f-protan" color-interpolation-filters="linearRGB"><feColorMatrix type="matrix" values="0.152286 1.052583 -0.204868 0 0  0.114503 0.786281 0.099216 0 0  -0.003882 -0.048116 1.051998 0 0  0 0 0 1 0"/></filter>
+</svg>
+<script>
+{
+const P=[
+ {id:"current",name:"Current",desc:"Desmos colours in today's order. Green sits next to red, so the first two curves look the same to colour-blind viewers.",
+  c:[["green","#4CB05C"],["red","#E5605A"],["blue","#4F9BE8"],["purple","#9378E0"],["orange","#FA7E19"]],cvd:1.4,note:"green and red",hi:4,bg:"#060607",ink:"#FFFFFF",grid:"#3A3A3E",grp:"dark"},
+ {id:"desmos",name:"Desmos, reordered",desc:"The same five colours, with orange moved to second so green never touches red. Smallest change from today.",
+  c:[["green","#4CB05C"],["orange","#FA7E19"],["blue","#4F9BE8"],["red","#E5605A"],["purple","#9378E0"]],cvd:7.1,note:"green and orange",bg:"#060607",ink:"#FFFFFF",grid:"#3A3A3E",grp:"dark"},
+ {id:"vivid",name:"Vivid",desc:"Bright, modern and clean: emerald, amber, sky, rose, violet. The liveliest on black.",
+  c:[["green","#34D399"],["amber","#FBBF24"],["sky","#38BDF8"],["rose","#FB7185"],["violet","#A78BFA"]],cvd:10.6,note:"green and amber",bg:"#060607",ink:"#FFFFFF",grid:"#3A3A3E",grp:"dark"},
+ {id:"jewel",name:"Jewel",desc:"Saturated gem tones with a warm gold highlight. Strong and confident.",
+  c:[["green","#2FBF71"],["gold","#FFD166"],["blue","#3AA0D8"],["pink","#EF476F"],["purple","#9B5DE5"]],cvd:11.2,note:"green and gold",bg:"#060607",ink:"#FFFFFF",grid:"#3A3A3E",grp:"dark"},
+ {id:"okabe",name:"Okabe–Ito",desc:"The palette designed for colour-blind readers, used in science journals. Calm teal-green first.",
+  c:[["green","#2BB58A"],["orange","#E69F00"],["sky","#56B4E9"],["pink","#CC79A7"],["yellow","#F0E442"]],cvd:9.6,note:"pink and sky",bg:"#060607",ink:"#FFFFFF",grid:"#3A3A3E",grp:"dark"},
+ {id:"chalk",name:"Chalk",desc:"Soft pastel chalk on black: gentle and friendly, but the first two are close.",
+  c:[["mint","#8FE3B0"],["butter","#FFE08A"],["sky","#8EC9FF"],["peach","#FF9E8A"],["lilac","#C9A7FF"]],cvd:6.0,note:"mint and butter",bg:"#060607",ink:"#FFFFFF",grid:"#3A3A3E",grp:"dark"},
+ {id:"botanical",name:"Botanical",desc:"Earthy and muted: sage, sand, slate blue, terracotta, plum. Quiet and warm; terracotta and plum are hard to tell apart.",
+  c:[["green","#7FB069"],["sand","#F2CC8F"],["slate","#6D8EC6"],["terracotta","#E07A5F"],["plum","#B07AA1"]],cvd:10.8,note:"terracotta and plum",weak:true,bg:"#060607",ink:"#FFFFFF",grid:"#3A3A3E",grp:"dark"},
+ {id:"desmos-white",name:"Desmos classic",desc:"Desmos as it really is: white page, dark axes, its original colours with blue second. Bright and familiar, like a calculator screen.",
+  c:[["green","#388C46"],["blue","#2D70B3"],["orange","#E8740C"],["purple","#6042A6"],["red","#C74440"]],cvd:19.7,note:"green and blue",hi:2,
+  bg:"#FFFFFF",ink:"#1F1F1F",grid:"#E3E3E3",grp:"light"},
+ {id:"paper",name:"Paper",desc:"Warm printed-textbook paper with ink colours: forest, ink blue, brick, plum, ochre. Calm and bookish.",
+  c:[["green","#3F8F4F"],["blue","#2F6FA8"],["brick","#C8553D"],["plum","#7B4B94"],["ochre","#A87A22"]],cvd:16.5,note:"brick and blue",hi:2,
+  bg:"#F6F1E7",ink:"#2B2A28",grid:"#DED6C6",grp:"light"},
+ {id:"whiteboard",name:"Whiteboard",desc:"Marker pens on a whiteboard: clean classroom feel with strong marker colours.",
+  c:[["green","#2E9E5B"],["blue","#1F77D0"],["orange","#D96C12"],["purple","#7E57C2"],["red","#D64545"]],cvd:20.5,note:"red and purple",hi:2,
+  bg:"#FAFAF8",ink:"#222222",grid:"#E6E6E6",grp:"light"},
+ {id:"blueprint",name:"Blueprint",desc:"Engineering blueprint: deep blue sheet, white lines, light technical colours. Distinctive and precise.",
+  c:[["mint","#6EE7B7"],["amber","#FCD34D"],["sky","#7DD3FC"],["coral","#FB7185"],["lilac","#C4B5FD"]],cvd:11.5,note:"mint and amber",
+  bg:"#0F2A4A",ink:"#EAF2FF",grid:"#2C4C74",grp:"colour"},
+ {id:"chalkboard",name:"Chalkboard",desc:"A green school chalkboard with coloured chalk. Warm, nostalgic, made for teaching.",
+  c:[["mint","#B9F6CA"],["sky","#93C5FD"],["yellow","#FDE68A"],["pink","#F9A8D4"],["orange","#FB923C"]],cvd:13.1,note:"orange and pink",hi:4,
+  bg:"#1F3A2E",ink:"#F1F1E8",grid:"#355446",grp:"colour"},
+ {id:"slate",name:"Slate",desc:"Soft charcoal-blue instead of black, with bright accents. Easier on the eyes than pure black, still modern.",
+  c:[["green","#4ADE80"],["blue","#60A5FA"],["amber","#FBBF24"],["purple","#C084FC"],["red","#F87171"]],cvd:20.6,note:"red and purple",hi:2,
+  bg:"#1E2229",ink:"#E6E8EB",grid:"#353B45",grp:"colour"}
+];
+const grade=p=>p.weak?["warn","Look-alike pair"]:p.cvd>=8?["ok","Passes"]:p.cvd>=6?["warn","Borderline"]:["bad","Fails"];
+let sel="vivid",vision="normal";
+try{sel=localStorage.getItem("pal")||sel}catch(e){}
+if(!P.find(p=>p.id===sel))sel="vivid";
+const $=id=>document.getElementById(id);
+const f=x=>x*x,g=x=>Math.sqrt(x)*0.9,h=x=>0.5+0.35*Math.sin(5*x);
+
+function plot(W,H,p,opt){
+  const c=p.c,ink=p.ink,hi=c[p.hi??1][1];
+  const m=opt.big?{l:W*.07,r:W*.5,t:H*.12,b:H*.13}:{l:14,r:10,t:10,b:14};
+  const pw=W-m.l-m.r,ph=H-m.t-m.b,X=x=>m.l+x/1.2*pw,Y=y=>H-m.b-y/1.2*ph;
+  const sw=opt.big?Math.max(2,W/420):2;
+  let s=`<rect width="${W}" height="${H}" fill="${p.bg}"/>`;
+  if(opt.big){for(const v of [.5,1]){s+=`<line x1="${X(v)}" y1="${Y(0)}" x2="${X(v)}" y2="${Y(1.2)}" stroke="${p.grid}" stroke-width="1"/><line x1="${X(0)}" y1="${Y(v)}" x2="${X(1.2)}" y2="${Y(v)}" stroke="${p.grid}" stroke-width="1"/>`}}
+  const n=opt.big?10:6;
+  for(let i=0;i<n;i++){const x0=i/n,x1=(i+1)/n,y=f(x1);s+=`<rect x="${X(x0)+1}" y="${Y(y)}" width="${X(x1)-X(x0)-2}" height="${Y(0)-Y(y)}" fill="${hi}" fill-opacity=".32" stroke="${hi}" stroke-width="${opt.big?1.5:1}"/>`}
+  const path=(fn,a,b)=>{let d="";for(let k=0;k<=80;k++){const x=a+(b-a)*k/80,y=Math.min(fn(x),1.2);d+=(k?"L":"M")+X(x).toFixed(1)+","+Y(y).toFixed(1)}return d};
+  s+=`<path d="${path(f,0,1.095)}" fill="none" stroke="${c[0][1]}" stroke-width="${sw*1.3}" stroke-linecap="round"/>`;
+  s+=`<path d="${path(g,0,1.2)}" fill="none" stroke="${c[2][1]}" stroke-width="${sw*1.3}" stroke-linecap="round"/>`;
+  s+=`<path d="${path(h,0,1.2)}" fill="none" stroke="${c[3][1]}" stroke-width="${sw*1.3}" stroke-linecap="round"/>`;
+  s+=`<line x1="${X(0)}" y1="${Y(0)}" x2="${X(1.2)}" y2="${Y(0)}" stroke="${ink}" stroke-width="${sw*.8}"/><line x1="${X(0)}" y1="${Y(0)}" x2="${X(0)}" y2="${Y(1.2)}" stroke="${ink}" stroke-width="${sw*.8}"/>`;
+  if(opt.big){
+    const fs=Math.max(13,W/34),r=Math.max(4,W/150);
+    s+=`<circle cx="${X(.7)}" cy="${Y(h(.7))}" r="${r}" fill="${c[p.hi===4?2:4][1]}"/>`;
+    for(const v of [.5,1])s+=`<text x="${X(v)}" y="${Y(0)+fs*1.2}" fill="${ink}" font-size="${fs*.6}" text-anchor="middle" font-style="italic" font-family="Crimson Pro,serif">${v.toFixed(1)}</text>`;
+    const ex=W*.56,ey=H*.3;
+    s+=`<text x="${ex}" y="${ey}" fill="${ink}" font-size="${fs*1.15}" font-family="Crimson Pro,serif">∫<tspan font-size="${fs*.6}" dy="${-fs*.5}">1</tspan><tspan dy="${fs*.5}" font-style="italic"> x</tspan><tspan font-size="${fs*.6}" dy="${-fs*.45}">2</tspan><tspan dy="${fs*.45}" font-style="italic"> dx</tspan> = <tspan fill="${hi}">?</tspan></text>`;
+    s+=`<text x="${ex}" y="${ey+fs*1.9}" fill="${ink}" font-size="${fs}" font-family="Crimson Pro,serif"><tspan font-style="italic">n</tspan> = <tspan fill="${hi}">10</tspan></text>`;
+    s+=`<text x="${ex}" y="${ey+fs*3.6}" fill="${ink}" font-size="${fs}" font-family="Crimson Pro,serif">area ≈ <tspan fill="${hi}">0.385</tspan></text>`;
+    const lx=W*.56,ly=H*.72;
+    [[0,"y = x²"],[2,"y = 0.9√x"],[3,"y = ½ + 0.35 sin 5x"]].forEach(([k,t],j)=>{s+=`<line x1="${lx}" y1="${ly+j*fs*1.25-fs*.3}" x2="${lx+fs*1.2}" y2="${ly+j*fs*1.25-fs*.3}" stroke="${c[k][1]}" stroke-width="${sw*1.5}" stroke-linecap="round"/><text x="${lx+fs*1.6}" y="${ly+j*fs*1.25}" fill="${ink}" font-size="${fs*.75}" font-family="Crimson Pro,serif" font-style="italic">${t}</text>`});
+  }
+  return s;
+}
+function chipsHTML(p){return p.c.map(([n,h],i)=>`<div class="chip"><i style="background:${h}"></i><span>${i+1}. ${n} <code>${h}</code></span></div>`).join("")}
+function code(p){
+    const named=p.c.map(([n,h])=>`"${n}": "${h}"`).join(", ");
+  const pal2=[`"${p.ink}"`,...p.c.map(x=>`"${x[1]}"`)].join(", ");
+  return `DEFAULT.update(\n    background="${p.bg}", text="${p.ink}", axis="${p.ink}", number_color="${p.ink}",\n    grid="${p.grid}", grid_minor="${p.grid}",\n    palette=[${pal2}],\n    named={"white": "#FFFFFF", ${named}},\n)`;
+}
+const big=$("big");
+function drawBig(){const p=P.find(x=>x.id===sel);big.innerHTML=`<g filter="${vision==="normal"?"":"url(#f-"+vision+")"}">${plot(big.clientWidth,big.clientHeight,p,{big:true})}</g>`}
+function render(){
+  const p=P.find(x=>x.id===sel),[cls,word]=grade(p);
+  $("pname").textContent=p.name;$("pdesc").textContent=p.desc;$("pchips").innerHTML=chipsHTML(p);
+  $("pcheck").innerHTML=`Colour-blind check: <b class="${cls}">${word}</b>. Closest neighbours: ${p.note} (${p.cvd.toFixed(1)}).`;
+  $("code").textContent=code(p);
+  for(const b of document.querySelectorAll(".card"))b.setAttribute("aria-pressed",b.dataset.id===sel);
+  drawBig();
+}
+const GR=[["dark","Dark backgrounds"],["light","Light backgrounds"],["colour","Coloured backgrounds"]];
+const cardHTML=p=>{const[cls,word]=grade(p);return `<button class="card" data-id="${p.id}" aria-pressed="false"><div class="name"><b>${p.name}</b><span class="${cls}">${word}</span></div><div class="bar">${p.c.map(x=>`<i style="background:${x[1]}"></i>`).join("")}</div><div class="mini"><svg data-mini="${p.id}"></svg></div><small>${p.desc}</small></button>`};
+$("cards").innerHTML=GR.map(([g,t])=>`<h4>${t}</h4><div class="grid">${P.filter(p=>p.grp===g).map(cardHTML).join("")}</div>`).join("");
+function drawMinis(){for(const s of document.querySelectorAll("[data-mini]")){const p=P.find(x=>x.id===s.dataset.mini);s.innerHTML=plot(s.clientWidth,s.clientHeight,p,{big:false})}}
+for(const b of document.querySelectorAll(".card"))b.addEventListener("click",()=>{sel=b.dataset.id;try{localStorage.setItem("pal",sel)}catch(e){}render()});
+for(const v of ["normal","deutan","protan"])$("v-"+v).addEventListener("click",()=>{vision=v;for(const w of ["normal","deutan","protan"])$("v-"+w).setAttribute("aria-pressed",w===v);drawBig()});
+$("copy").addEventListener("click",async()=>{try{await navigator.clipboard.writeText($("code").textContent);$("copy").textContent="Copied"}catch(e){$("copy").textContent="Select the text above to copy"}setTimeout(()=>$("copy").textContent="Copy settings",1800)});
+const ro=new ResizeObserver(()=>{drawBig();drawMinis()});ro.observe(big);ro.observe($("cards"));
+render();drawMinis();
+}
+</script>
+</body>
+</html>

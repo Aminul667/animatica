@@ -35,22 +35,21 @@ TIPS = ("triangle", "slim", "chevron", "dot", "none")
 
 @dataclass
 class Theme:
-    """The default is the house look: plain white axes and text on near-black, a dark grey grid,
-    and curves in Desmos's colours (red, blue, green, purple, orange), lifted a little so they
-    read on black. No glow. For the glowing look: DEFAULT.update(**GLOW) or Theme(**GLOW)."""
-    background: str = "#060607"
-    text: str = "#FFFFFF"
-    axis: str = "#FFFFFF"
-    grid: str = "#3A3A3E"         # major grid lines
-    grid_minor: str = "#1E1E21"   # minor grid lines
-    # named colours, usable in Tex as \color{orange}{...} / \textcolor{green}{...}: Desmos's
-    # green #388C46, red #C74440, blue #2D70B3, purple #6042A6, orange #FA7E19, brightened for a
-    # dark background
-    named: dict = field(default_factory=lambda: {"white": "#FFFFFF", "green": "#4CB05C", "red": "#E5605A",
-                                                 "blue": "#4F9BE8", "purple": "#9378E0", "orange": "#FA7E19"})
-    # palette[0] is the axes' white; curves, dots and vectors take the rest in turn (green first)
-    palette: list = field(default_factory=lambda: ["#FFFFFF", "#4CB05C", "#E5605A", "#4F9BE8", "#9378E0",
-                                                   "#FA7E19"])
+    """The default is the house look, Whiteboard: marker colours on an off-white board, near-black
+    axes and text, a light grey grid, no glow (glow needs a dark background: see GLOW). Curves take green, blue, orange, purple, red in turn
+    (green never next to red, so colour-blind viewers can tell neighbours apart)."""
+    background: str = "#FAFAF8"
+    text: str = "#222222"
+    axis: str = "#222222"
+    grid: str = "#E6E6E6"         # major grid lines
+    grid_minor: str = "#E6E6E6"   # minor grid lines
+    # named colours, usable in Tex as \color{orange}{...} / \textcolor{green}{...}
+    named: dict = field(default_factory=lambda: {"white": "#FFFFFF", "black": "#222222", "green": "#2E9E5B",
+                                                 "blue": "#1F77D0", "orange": "#D96C12", "purple": "#7E57C2",
+                                                 "red": "#D64545"})
+    # palette[0] is the axes' colour; curves, dots and vectors take the rest in turn (green first)
+    palette: list = field(default_factory=lambda: ["#222222", "#2E9E5B", "#1F77D0", "#D96C12", "#7E57C2",
+                                                   "#D64545"])
     look: str = "flat"            # "flat": exactly the colours | "glow": self-lit, brighter than white | "lit": shaded
     stroke: float = 0.011         # default line radius (world units)
     tex_scale: float = 1.0        # multiplies every Tex height
@@ -61,7 +60,7 @@ class Theme:
     text_3d: float = 1.8          # ThreeDAxes numbers are this much bigger (3D is seen from further away)
     label_3d: float = 1.15        # ThreeDAxes labels (x, y, z) and point labels: this much bigger
     number_italic: bool = True    # italic axis numbers
-    number_color: str = "#FFFFFF" # None = same as the axis colour
+    number_color: str = "#222222" # None = same as the axis colour
     # brightness of each kind of line, used by look="glow" (1 = exactly the colour, more = glows)
     axis_glow: float = 3.0
     text_glow: float = 1.15
@@ -99,6 +98,8 @@ class Theme:
 
 DEFAULT = Theme()
 
-# the glowing look: lines brighter than white with a halo, white grid dimmed by its glow, darkened
-# corners, glossy floor under 3D axes. Only the lighting changes: the colours stay as they are.
-GLOW = dict(look="glow", bloom=0.9, vignette=0.55, floor=True, grid="#FFFFFF", grid_minor="#FFFFFF")
+# the glowing look, for dark backgrounds only: lines brighter than white with a halo, darkened
+# corners, glossy floor under 3D axes, white ink, a white grid dimmed by its glow. Accent colours
+# stay as they are. On a light background glow only washes the colours out.
+GLOW = dict(look="glow", bloom=0.9, vignette=0.55, floor=True, background="#060607", text="#FFFFFF",
+            axis="#FFFFFF", number_color="#FFFFFF", grid="#FFFFFF", grid_minor="#FFFFFF")

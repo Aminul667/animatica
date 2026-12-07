@@ -19,8 +19,6 @@ from mathutils import Vector
 
 from animatica import *  # noqa: F403
 
-DEFAULT.update(**GLOW)          # the glowing look (remove this line for the plain one)
-
 ORANGE = DEFAULT["orange"]
 
 
@@ -65,7 +63,7 @@ class DefiniteIntegral(Scene):
         r = ax.riemann(f, 0, 1, n=2)
         self.play(FadeOut(area), at=6.0, duration=1.0)
         self.play(Create(r), at=6.0, duration=2.2)
-        dots = [ax.dot(0.5, 0.25, color="#FFFFFF"), ax.dot(1, 1, color="#FFFFFF")]
+        dots = [ax.dot(0.5, 0.25, color=DEFAULT.text), ax.dot(1, 1, color=DEFAULT.text)]
         self.play(*[Create(d) for d in dots], at=9.0, duration=0.6, lag=0.3)
         heights = [Tex(r"\tfrac14", height=0.55, color=ORANGE).move_to(ax.c2p(0.25, 0.25) + Vector((0, 0, 0.42))),
                    Tex(r"1", height=0.55, color=ORANGE).move_to(ax.c2p(0.75, 1) + Vector((0, 0, -0.4)))]

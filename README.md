@@ -117,25 +117,29 @@ In Blender's **Scripting** tab, end the script with `MyVideo().build()` to rebui
 
 ## The look
 
-The default `Theme()` is the house look: plain white axes and text on near-black, a dark grey grid
-inside the axis ranges, and curves, points and vectors in Desmos's colours, brightened a little
-for the dark background:
+The default `Theme()` is the house look, **Whiteboard**: marker colours on an off-white board
+(`#FAFAF8`), near-black axes and text (`#222222`), a light grey grid (`#E6E6E6`), no glow. Curves,
+points and vectors take the accents in this order (green is never next to red, so colour-blind
+viewers can tell neighbouring curves apart):
 
-| order | colour | Desmos original |
+| order | colour | name in Tex / `DEFAULT[...]` |
 |---|---|---|
-| 1 | green `#4CB05C` | `#388C46` |
-| 2 | red `#E5605A` | `#C74440` |
-| 3 | blue `#4F9BE8` | `#2D70B3` |
-| 4 | purple `#9378E0` | `#6042A6` |
-| 5 | orange `#FA7E19` | `#FA7E19` |
+| 1 | `#2E9E5B` | `green` |
+| 2 | `#1F77D0` | `blue` |
+| 3 | `#D96C12` | `orange` |
+| 4 | `#7E57C2` | `purple` |
+| 5 | `#D64545` | `red` |
 
 Everything is a `Theme` field. Objects use the shared `DEFAULT` theme, so changing it at the top of
 a file changes the whole video:
 
 ```python
-DEFAULT.update(**GLOW)            # the glowing look: halo, darkened corners, glossy 3D floor
-DEFAULT.update(floor=True)        # just the glossy floor under 3D axes
+DEFAULT.update(**GLOW)            # dark background with glowing lines, halo, darkened corners, glossy 3D floor
+DEFAULT.update(background="#FFFFFF")
 ```
+
+Glow needs a dark background, so `GLOW` also switches to near-black with white axes and text.
+`docs/palettes.html` compares other palettes (dark, light and coloured backgrounds).
 
 `examples/plain.py` shows the default look, `examples/showcase.py` the glowing one.
 
