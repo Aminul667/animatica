@@ -154,7 +154,7 @@ class Riemann(_Region):
         y0, y1 = axes.ranges[1][:2]
         t = {"left": 0.0, "mid": 0.5, "right": 1.0}[side]
         fb, eb = _Builder(FILL_Y), _Builder(EDGE_Y)
-        self.rects = []          # (x0, x1, height, [fill top verts], [edge top verts])
+        self.rects = []          # (x0, x1, height, [fill top verts], [edge top verts], sides)
         bz = axes.c2l(0, base)[2]
         for i in range(n):
             x0, x1 = a + (b - a) * i / n, a + (b - a) * (i + 1) / n
@@ -165,18 +165,28 @@ class Riemann(_Region):
             t1, t0 = fb.v(X1, Z), fb.v(X0, Z)
             fb.quad(a0, a1, t1, t0)
             top = []
+            # which vertices make up each side: Refine opens gaps (moves sides in) and draws the
+            # new dividing lines down from the top (moves a vertical's bottom up)
+            sides = {"fill_l": [a0, t0], "fill_r": [a1, t1], "edge_l": [], "edge_r": [],
+                     "foot_l": [], "foot_r": [], "X": (X0, X1), "Z": Z}
             if w > 0:
-                _, up = eb.segment((X0, bz), (X0, Z), w)
+                lo, up = eb.segment((X0, bz), (X0, Z), w)
                 top += list(up)
-                _, up = eb.segment((X1, bz), (X1, Z), w)
+                sides["edge_l"] += list(lo) + list(up)
+                sides["foot_l"] += list(lo)
+                lo, up = eb.segment((X1, bz), (X1, Z), w)
                 top += list(up)
+                sides["edge_r"] += list(lo) + list(up)
+                sides["foot_r"] += list(lo)
                 s0, s1 = eb.segment((X0, Z), (X1, Z), w)
                 top += list(s0) + list(s1)
-            self.rects.append((x0, x1, h, [t0, t1], top))
+                sides["edge_l"] += list(s0)
+                sides["edge_r"] += list(s1)
+            self.rects.append((x0, x1, h, [t0, t1], top, sides))
         self.fill = self._add(fb.object(name), self.fill_mat)
         self.edge = self._add(eb.object(name + "Edge"), self.edge_mat) if w > 0 else None
         self.base_z = bz
-        self.total = sum((x1 - x0) * h for x0, x1, h, _, _ in self.rects)
+        self.total = sum((r[1] - r[0]) * r[2] for r in self.rects)
 
     def _height_key(self, name, target):
         """Shape key on fill and outline: rectangle i's top moved to height target(i) (axis units)."""
@@ -281,12 +291,58 @@ class Polygon(_Region):
 
 
 def refine(scene, a, b, f0, f1, ease):
-    """b appears where a was (each new rectangle at the height of the old one over its middle),
-    then every top settles to its own height; a disappears."""
-    keys = b._height_key("from", lambda i: a.height_at((b.rects[i][0] + b.rects[i][1]) / 2))
+    """Split rectangles a into b. b appears exactly where a was (each new rectangle at the height
+    of the old one over its middle), then, overlapping:
+      the new dividing lines draw down from the top        0%  - 25%
+      the pieces pull a little apart                      10% - 35%
+      each piece scales to its own height                 30% - 80%
+      the gaps close again                                70% - 100%
+    a disappears as b appears."""
+    span = f1 - f0
+
+    def at(t):
+        return f0 + round(span * t)
+
+    keys_h = b._height_key("from", lambda i: a.height_at((b.rects[i][0] + b.rects[i][1]) / 2))
+    old_edges = {round(a.a + (a.b - a.a) * k / a.n, 9) for k in range(a.n + 1)}
+
+    gap_moves = {"fill": {}, "edge": {}}
+    draw_moves = {}
+    for r in b.rects:
+        sd = r[5]
+        X0, X1 = sd["X"]
+        g = min((X1 - X0) * 0.16, 0.12)
+        for v in sd["fill_l"]:
+            gap_moves["fill"][v] = (g / 2, 0)
+        for v in sd["fill_r"]:
+            gap_moves["fill"][v] = (-g / 2, 0)
+        for v in sd["edge_l"]:
+            gap_moves["edge"][v] = (g / 2, 0)
+        for v in sd["edge_r"]:
+            gap_moves["edge"][v] = (-g / 2, 0)
+        # dividing lines that are new (not an old rectangle's side) start collapsed at the top
+        old_top = b.axes.c2l(0, a.height_at((r[0] + r[1]) / 2))[2]
+        for x, foot in ((r[0], sd["foot_l"]), (r[1], sd["foot_r"])):
+            if round(x, 9) not in old_edges:
+                for v in foot:
+                    draw_moves[v] = (0, old_top - b.base_z)
+
     b._visible(f0, True)
     b._fade(f0, 1.0)
-    for sk in keys:
-        key(sk, "value", f0, 1.0, ease)
+    for sk in keys_h:
+        key(sk, "value", f0, 1.0, "step")
+        key(sk, "value", at(0.30), 1.0, ease)
+        key(sk, "value", at(0.80), 0.0, ease)
+    gk = [_shape_key(b.fill, "gap", gap_moves["fill"])]
+    if b.edge is not None:
+        gk.append(_shape_key(b.edge, "gap", gap_moves["edge"]))
+        if draw_moves:
+            dk = _shape_key(b.edge, "draw", draw_moves)
+            key(dk, "value", f0, 1.0, ease)
+            key(dk, "value", at(0.25), 0.0, ease)
+    for sk in gk:
+        key(sk, "value", f0, 0.0, ease)
+        key(sk, "value", at(0.35), 1.0, ease)
+        key(sk, "value", at(0.70), 1.0, ease)
         key(sk, "value", f1, 0.0, ease)
     a._visible(f0 + 1, False)

@@ -36,8 +36,8 @@ TIPS = ("triangle", "slim", "chevron", "dot", "none")
 @dataclass
 class Theme:
     """The default is the house look, Whiteboard: marker colours on an off-white board, near-black
-    axes and text, a light grey grid, no glow (glow needs a dark background: see GLOW). Curves take green, blue, orange, purple, red in turn
-    (green never next to red, so colour-blind viewers can tell neighbours apart)."""
+    axes and text, a light grey grid, no glow (glow needs a dark background: see GLOW). Curves take red, blue, orange, purple, green in turn
+    (red never next to green, so colour-blind viewers can tell neighbours apart)."""
     background: str = "#FAFAF8"
     text: str = "#222222"
     axis: str = "#222222"
@@ -47,9 +47,9 @@ class Theme:
     named: dict = field(default_factory=lambda: {"white": "#FFFFFF", "black": "#222222", "green": "#2E9E5B",
                                                  "blue": "#1F77D0", "orange": "#D96C12", "purple": "#7E57C2",
                                                  "red": "#D64545"})
-    # palette[0] is the axes' colour; curves, dots and vectors take the rest in turn (green first)
-    palette: list = field(default_factory=lambda: ["#222222", "#2E9E5B", "#1F77D0", "#D96C12", "#7E57C2",
-                                                   "#D64545"])
+    # palette[0] is the axes' colour; curves, dots and vectors take the rest in turn (red first)
+    palette: list = field(default_factory=lambda: ["#222222", "#D64545", "#1F77D0", "#D96C12", "#7E57C2",
+                                                   "#2E9E5B"])
     look: str = "flat"            # "flat": exactly the colours | "glow": self-lit, brighter than white | "lit": shaded
     stroke: float = 0.011         # default line radius (world units)
     tex_scale: float = 1.0        # multiplies every Tex height
