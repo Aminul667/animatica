@@ -13,7 +13,7 @@ sys.path.insert(0, opts["package_root"])                   # so `from animatica 
 script = os.path.abspath(opts["script"])
 sys.path.insert(0, os.path.dirname(script))                # so scripts can import their own helpers
 
-from animatica import config  # noqa: E402
+from animatica import config, report  # noqa: E402
 from animatica.scene import Scene  # noqa: E402
 
 config.current["quality"] = opts["quality"]
@@ -26,7 +26,7 @@ spec.loader.exec_module(module)
 available = [c for c in vars(module).values()
              if inspect.isclass(c) and issubclass(c, Scene) and c is not Scene and c.__module__ == module.__name__]
 names = [c.__name__ for c in available]
-print("ANIMATICA_SCENES", ",".join(names))
+print("ANIMATICA_SCENES", ",".join(names), flush=True)
 
 if opts["all"]:
     chosen = available
@@ -45,10 +45,11 @@ else:
 media = os.path.join(os.path.dirname(script), "media")
 for cls in chosen:
     try:
+        report.stage(f"Building {cls.__name__}")
         scene = cls().build()
         scene.output(media, last_frame=opts["last_frame"], at=opts["at"], video=not opts["blend_only"],
                      keep_frames=opts["keep_frames"])
     except Exception:
         traceback.print_exc()
-        print(f"ANIMATICA_ERROR {cls.__name__} failed (see the traceback above)")
+        print(f"ANIMATICA_ERROR {cls.__name__} failed (see the traceback above)", flush=True)
         sys.exit(1)

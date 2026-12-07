@@ -5,7 +5,7 @@
 
 from animatica import *  # noqa: F403
 
-NUMBERS = dict(number_italic=True, number_scale=0.78, number_color="#7D8597")
+NUMBERS = dict(number_italic=True, number_color="#7D8597")
 
 STYLES = [
     ("A", "Euler, open chevron", Theme(font="euler", tip="chevron", **NUMBERS)),

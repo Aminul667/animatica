@@ -11,7 +11,7 @@ import os
 import bpy
 from mathutils import Vector
 
-from . import config, render
+from . import config, render, report
 from .geometry import empty, link
 from .keys import key
 from .theme import DEFAULT, rgba
@@ -142,16 +142,17 @@ class Scene:
         out = os.path.join(media_dir, name)
         os.makedirs(out, exist_ok=True)
         render.configure(s, self.engine, q)
+        report.stage("Saving .blend")
         bpy.context.preferences.filepaths.save_version = 0      # no .blend1 backup files
         bpy.ops.wm.save_as_mainfile(filepath=os.path.join(out, name + ".blend"))
-        print(f"ANIMATICA built {name}: {self.t:.2f}s, {s.frame_end} frames, {q['name']}")
-        print("ANIMATICA_RESULT blend", os.path.join(out, name + ".blend"))
+        print(f"ANIMATICA built {name}: {self.t:.2f}s, {s.frame_end} frames, {q['name']}", flush=True)
+        print("ANIMATICA_RESULT blend", os.path.join(out, name + ".blend"), flush=True)
         times = list(at or [])
         if last_frame:
             times.append((s.frame_end - 1) / self.fps)
         if times:
             for p in render.stills(s, [self.frame(t) for t in times], os.path.join(out, "stills"), self.fps):
-                print("ANIMATICA_RESULT still", p)
+                print("ANIMATICA_RESULT still", p, flush=True)
         elif video:
             mp4 = render.video(s, os.path.join(out, q["name"] + ".mp4"), keep_frames=keep_frames)
-            print("ANIMATICA_RESULT video", mp4)
+            print("ANIMATICA_RESULT video", mp4, flush=True)

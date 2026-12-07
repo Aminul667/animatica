@@ -31,6 +31,9 @@ animatica my_video.py MyVideo --blend  only build the .blend
 animatica --set-blender "C:/.../blender.exe"   choose the Blender (else the newest installed is used)
 ```
 
+While it runs, the terminal shows each stage (starting Blender, building, saving, rendering, joining
+the MP4) with a clock, and a progress bar with ETA for samples (stills) and frames (videos).
+
 Output: `media/<Scene>/<Scene>.blend`, `media/<Scene>/<quality>.mp4` (e.g. `1080p60.mp4`),
 `media/<Scene>/stills/t02.00s.png`. Video frames are rendered to a temp folder and deleted
 (`--keep-frames` keeps them).
@@ -49,6 +52,7 @@ In Blender's **Scripting** tab, end the script with `MyVideo().build()` to rebui
 | `render.py` | engine/GPU setup, stills, MP4 |
 | `config.py` | quality presets (l, p, m, h, k) |
 | `cli.py`, `runner.py` | the `animatica` command and its Blender-side runner |
+| `progress.py`, `report.py` | terminal progress display / progress messages sent from Blender |
 
 ## Conventions
 

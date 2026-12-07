@@ -46,7 +46,8 @@ class Theme:
     tex_scale: float = 1.0        # multiplies every Tex height
     font: str = "libertine"       # key of FONTS (chosen house style, option B)
     tip: str = "slim"             # axis/arrow tip style, one of TIPS
-    number_scale: float = 0.78    # axis numbers size relative to the axes' number_size
+    number_size: float = 0.094    # axis numbers height (world units); Axes(number_size=) overrides
+    label_size: float = 0.19      # axis labels (x, y, z) height; Axes(label_size=) overrides
     number_italic: bool = True    # italic axis numbers
     number_color: str = "#7D8597" # dimmer than the axis lines; None = same as the axis colour
 

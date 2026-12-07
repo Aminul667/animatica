@@ -30,13 +30,14 @@ class Axes(Mob):
     def __init__(self, x_range=(-1, 5, 1), y_range=(-1, 3, 1), z_range=(-1, 3, 1),
                  x_length=None, y_length=None, z_length=None,
                  ticks=True, numbers=False, labels=None, tips=True,
-                 number_size=0.24, label_size=0.38, number_format="{:g}",
+                 number_size=None, label_size=None, number_format="{:g}",
                  color=None, colors=None, number_color=None, label_color=None,
                  grid=False, grid_major=True, grid_minor=True, grid_divisions=4,
                  grid_color=None, grid_minor_color=None,
                  stroke=None, theme=DEFAULT, camera=None):
         """color: every axis; colors: one per axis, e.g. ("#E57373", "#81C784") (overrides color).
         number_color / label_color: default to the theme's number colour / each axis' colour.
+        number_size / label_size: text heights; default to theme.number_size / theme.label_size.
         grid: draw a grid inside the axis ranges; grid_major / grid_minor switch the two line sets;
         grid_divisions: minor lines per major step."""
         super().__init__("Axes")
@@ -47,6 +48,8 @@ class Axes(Mob):
         self.color = color or theme.axis
         self.axis_colors = [(colors[i] if colors and i < len(colors) else self.color) for i in range(self.dims)]
         stroke = stroke or theme.stroke
+        number_size = number_size or theme.number_size
+        label_size = label_size or theme.label_size
         mats = [make(f"Axis{i}", c, look=theme.look) for i, c in enumerate(self.axis_colors)]
         cross = [_clamp(0, r[0], r[1]) for r in self.ranges]      # where the axes meet
         self.cross = cross
@@ -82,9 +85,9 @@ class Axes(Mob):
                     frac = (t - lo) / (hi - lo)
                     self.ticks.append((tick, frac))
                     if numbers:
-                        n = Tex(self._number_tex(t, number_format), height=number_size * theme.number_scale,
+                        n = Tex(self._number_tex(t, number_format), height=number_size,
                                 color=number_color or theme.number_color or self.axis_colors[i], theme=theme)
-                        n.root.location = c + self._number_offset(i)
+                        n.root.location = c + self._number_offset(i, n)
                         if camera and self.dims == 3:
                             n.face_camera(camera)
                         self.adopt(n)
@@ -96,7 +99,7 @@ class Axes(Mob):
             p = list(cross)
             p[i] = self.ranges[i][1]
             lab = Tex(text, height=label_size, color=label_color or self.axis_colors[i], theme=theme)
-            lab.root.location = Vector(self.c2l(*p)) + self._label_offset(i)
+            lab.root.location = Vector(self.c2l(*p)) + self._label_offset(i, lab)
             if camera and self.dims == 3:
                 lab.face_camera(camera)
             self.adopt(lab)
@@ -140,12 +143,20 @@ class Axes(Mob):
     def _tick_dir(self, i):
         return Vector((1, 0, 0)) if self._world_axis(i) == 2 else Vector((0, 0, 1))
 
-    def _number_offset(self, i):
-        return Vector((-0.32, 0, 0)) if self._world_axis(i) == 2 else Vector((0, 0, -0.3))
+    GAP = 0.1   # space between a tick/tip and its text, independent of the text size
 
-    def _label_offset(self, i):
+    def _number_offset(self, i, tex):
+        """Numbers sit below horizontal axes and left of vertical ones, spaced by their own size."""
+        if self._world_axis(i) == 2:
+            return Vector((-(0.06 + self.GAP + tex.width / 2), 0, 0))
+        return Vector((0, 0, -(0.06 + self.GAP + tex.height / 2)))
+
+    def _label_offset(self, i, tex):
+        """Labels sit just past the arrow tip, spaced by their own size."""
+        w = self._world_axis(i)
+        half = tex.height / 2 if w == 2 else tex.width / 2
         d = Vector((0, 0, 0))
-        d[self._world_axis(i)] = 0.4
+        d[w] = self.GAP + half
         return d
 
     # ------------------------------------------------------------ coordinates

@@ -17,6 +17,9 @@ import re
 import shutil
 import subprocess
 import sys
+import time
+
+from .progress import Display, _fmt
 
 PACKAGE_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 RUNNER = os.path.join(os.path.dirname(os.path.abspath(__file__)), "runner.py")
@@ -97,30 +100,43 @@ def main(argv=None):
         "keep_frames": args.keep_frames,
     }
     cmd = [blender, "-b", "--factory-startup", "--python", RUNNER, "--", json.dumps(opts)]
-    results, log = [], []
-    total = None
+    results, results_shown, log = [], [], []
+    show = Display()
+    env = dict(os.environ, PYTHONUNBUFFERED="1")
+    show.stage("Starting Blender")
     proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
-                            encoding="utf-8", errors="replace", stdin=subprocess.DEVNULL)
-    for line in proc.stdout:
-        line = line.rstrip()
-        log.append(line)
-        if line.startswith("ANIMATICA built"):
-            print(line[len("ANIMATICA "):])
-            m = re.search(r"(\d+) frames", line)
-            total = int(m.group(1)) if m else None
-        elif line.startswith("ANIMATICA_RESULT"):
-            kind, path = line.split(" ", 2)[1:]
-            results.append((kind, path))
-            if kind != "blend":
-                print(f"\n{kind}: {path}")
-        elif line.startswith("ANIMATICA_ERROR"):
-            print("\nERROR:", line[len("ANIMATICA_ERROR "):])
-        elif "Saved:" in line and "f_" in line and total:
-            m = re.search(r"f_(\d+)", line)
-            if m:
-                print(f"\rrendering frame {int(m.group(1))}/{total}", end="", flush=True)
+                            encoding="utf-8", errors="replace", stdin=subprocess.DEVNULL, env=env)
+    try:
+        for line in proc.stdout:
+            line = line.rstrip()
+            log.append(line)
+            if line.startswith("ANIMATICA_STAGE "):
+                show.stage(line[len("ANIMATICA_STAGE "):])
+            elif line.startswith("ANIMATICA_PROGRESS "):
+                done, total, unit = line.split()[1:4]
+                show.progress(int(done), int(total), unit)
+            elif line.startswith("ANIMATICA built"):
+                show.line("  " + line[len("ANIMATICA built "):])
+            elif line.startswith("ANIMATICA_RESULT"):
+                kind, path = line.split(" ", 2)[1:]
+                results.append((kind, path))
+                if kind != "blend":
+                    results_shown.append((kind, path))
+            elif line.startswith("ANIMATICA_ERROR"):
+                show.fail()
+                print("ERROR:", line[len("ANIMATICA_ERROR "):])
+    except KeyboardInterrupt:
+        proc.kill()
+        show.fail()
+        sys.exit("Stopped.")
     code = proc.wait()
-    if code != 0:
+    if code == 0:
+        show.done()
+        for kind, path in results_shown:
+            print(f"{kind}: {path}")
+        print(f"Done in {_fmt(time.time() - show.t_start)}")
+    else:
+        show.fail()
         if code != 2:                                   # 2 = a usage error already explained above
             tail = [ln for ln in log if ln.strip() and not ln.startswith("ANIMATICA")][-25:]
             print("\n--- Blender output (last lines) ---\n" + "\n".join(tail))

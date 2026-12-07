@@ -6,6 +6,8 @@ import tempfile
 
 import bpy
 
+from . import report
+
 
 def enable_gpu():
     """The Cycles device is a Blender *preference* (not saved in .blend files),
@@ -45,6 +47,19 @@ def configure(scene, engine, q):
         scene.eevee.taa_render_samples = q["eevee"]
 
 
+class _handler:
+    """Attach a render handler for the duration of a `with` block."""
+    def __init__(self, kind, fn):
+        self.list, self.fn = getattr(bpy.app.handlers, kind), fn
+
+    def __enter__(self):
+        self.list.append(self.fn)
+
+    def __exit__(self, *exc):
+        if self.fn in self.list:
+            self.list.remove(self.fn)
+
+
 def stills(scene, frames, out_dir, fps):
     """PNGs named by time, e.g. stills/t03.00s.png."""
     os.makedirs(out_dir, exist_ok=True)
@@ -53,7 +68,9 @@ def stills(scene, frames, out_dir, fps):
         scene.frame_set(f)
         scene.render.image_settings.file_format = "PNG"
         scene.render.filepath = os.path.join(out_dir, f"t{(f - 1) / fps:05.2f}s.png")
-        bpy.ops.render.render(write_still=True)
+        report.stage(f"Rendering still t={(f - 1) / fps:.2f}s")
+        with _handler("render_stats", report.samples_handler):
+            bpy.ops.render.render(write_still=True)
         paths.append(scene.render.filepath)
     return paths
 
@@ -70,7 +87,16 @@ def video(scene, mp4, keep_frames=False):
         frames_dir = tempfile.mkdtemp(prefix="animatica_frames_")
     scene.render.image_settings.file_format = "PNG"
     scene.render.filepath = os.path.join(frames_dir, "f_")
-    bpy.ops.render.render(animation=True)
+    total = scene.frame_end - scene.frame_start + 1
+    done = [0]
+
+    def frame_written(*_):
+        done[0] += 1
+        report.progress(done[0], total, "frames", every=0)
+
+    report.stage("Rendering video")
+    with _handler("render_write", frame_written):
+        bpy.ops.render.render(animation=True)
     files = sorted(glob.glob(os.path.join(frames_dir, "f_*.png")))
 
     st = bpy.data.scenes.new("animatica_stitch")
@@ -94,6 +120,7 @@ def video(scene, mp4, keep_frames=False):
     st.render.use_sequencer = True
     st.render.use_file_extension = False
     st.render.filepath = mp4
+    report.stage("Joining frames into MP4")
     bpy.ops.render.render(animation=True, scene=st.name)
     bpy.data.scenes.remove(st)
     if not keep_frames:
