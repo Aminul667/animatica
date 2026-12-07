@@ -154,8 +154,8 @@ def dress_3d(scene, ax, look):
 
 
 # ---------------------------------------------------------------- Neon: glowing white axes, blue grid, glossy floor
-NEON = Theme(background="#04060D", text="#F4F7FF", axis="#F4F7FF", grid="#3A7BFF", grid_minor="#1C3C8C",
-             number_color="#DCE6FF", palette=["#F4F7FF", "#F4F7FF", "#F4F7FF", "#5FA8FF"])
+NEON = Theme(background="#04060D", text="#FFFFFF", axis="#FFFFFF", grid="#FFFFFF", grid_minor="#FFFFFF",
+             number_color="#FFFFFF", palette=["#FFFFFF"], stroke=0.011)      # pure white, thin lines
 LOOKS["Neon"] = dict(theme=NEON, neon=True)
 
 
@@ -268,9 +268,9 @@ def dress_neon(scene, ax):
         if mat.name.startswith("Axis"):
             _glow(mat, 3.0)
         elif mat.name.startswith("GridMajor"):
-            _glow(mat, 0.6)
+            _glow(mat, 0.22)
         elif mat.name.startswith("GridMinor"):
-            _glow(mat, 0.35)
+            _glow(mat, 0.08)
         elif mat.name.startswith("Tex"):
             _glow(mat, 1.15)
 
@@ -286,10 +286,7 @@ def dress_neon_3d(scene, ax):
     for lab in ax.labels:
         if lab.root.location.z < 0.3:
             lab.root.location.z += 0.2
-    _neon_surface("Floor", (60, 60), (0, 0, -0.01), (0, 0, 0), 1.0, 0.01, 1.0, True, "XY")
-    _neon_surface("WallBack", (40, 14), (0, 9, 6), (math.radians(90), 0, 0), 2.0, 0.02, 0.4, False, "XY", fade=(20.0, 60.0))
-    _neon_surface("WallLeft", (40, 14), (-9, 0, 6), (math.radians(90), 0, math.radians(90)), 2.0, 0.02, 0.4,
-                  False, "XY", fade=(20.0, 60.0))
+    _neon_surface("Floor", (60, 60), (0, 0, -0.01), (0, 0, 0), 1.0, 0.01, 0.0, True, "XY")   # glossy, no grid
     ee = scene.bscene.eevee
     ee.use_raytracing = True
     try:
@@ -311,7 +308,7 @@ def make_scenes():
             th = look["theme"]
             if look.get("neon"):
                 ax = ThreeDAxes(x_range=(-5, 5, 1), y_range=(-4, 5, 1), z_range=(0, 5, 1), numbers=True,
-                                labels=("x", "y", "z"), stroke=0.022, theme=th,
+                                labels=("x", "y", "z"), grid=True, grid_minor=False, theme=th,
                                 number_size=0.17, label_size=0.32)
                 dress_neon_3d(self, ax)
                 self.camera.frame(ax, theta=-62, phi=66, margin=0.06)

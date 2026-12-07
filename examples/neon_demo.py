@@ -12,7 +12,7 @@ class NeonDemo3D(Scene):
 
     def construct(self):
         ax = ThreeDAxes(x_range=(-5, 5, 1), y_range=(-4, 5, 1), z_range=(0, 5, 1), numbers=True,
-                        labels=("x", "y", "z"), stroke=0.022, theme=NEON, number_size=0.17, label_size=0.32)
+                        labels=("x", "y", "z"), grid=True, grid_minor=False, theme=NEON, number_size=0.17, label_size=0.32)
         dress_neon_3d(self, ax)
         self.camera.frame(ax, theta=-62, phi=66, margin=0.06)
         # one camera move over the whole shot: drift round and a little higher, re-fitting at the end
