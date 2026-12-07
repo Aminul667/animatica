@@ -8,8 +8,7 @@ from animatica import *  # noqa: F403
 
 def make_axes():
     return ThreeDAxes(x_range=(0, 4, 1), y_range=(0, 4, 1), z_range=(0, 3, 1), numbers=True,
-                      labels=("x", "y", "z"), colors=("#E57373", "#81C784", "#4FC3F7"),
-                      grid=True, grid_minor=False)
+                      labels=("x", "y", "z"), grid=True, grid_minor=False)
 
 
 class Orbit3D(Scene):

@@ -5,13 +5,11 @@
 
 from animatica import *  # noqa: F403
 
-NUMBERS = dict(number_italic=True, number_color="#7D8597")
-
 STYLES = [
-    ("A", "Euler, open chevron", Theme(font="euler", tip="chevron", **NUMBERS)),
-    ("B", "Libertine, slim arrow", Theme(font="libertine", tip="slim", **NUMBERS)),
-    ("C", "Fira Sans, dot", Theme(font="sans", tip="dot", **NUMBERS)),
-    ("D", "Fourier, no tip", Theme(font="fourier", tip="none", **NUMBERS)),
+    ("A", "Euler, open chevron", Theme(font="euler", tip="chevron")),
+    ("B", "Libertine, slim arrow", Theme(font="libertine", tip="slim")),
+    ("C", "Fira Sans, dot", Theme(font="sans", tip="dot")),
+    ("D", "Fourier, no tip", Theme(font="fourier", tip="none")),
 ]
 ORIGINS = [(0, 0, 0), (8.5, 0, 0), (0, 0, -6.6), (8.5, 0, -6.6)]
 
