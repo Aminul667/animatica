@@ -188,6 +188,59 @@ class Axes(Mob):
         from .plot import plot_parametric
         return plot_parametric(self, fn, t_range, color, stroke, samples)
 
+    # ------------------------------------------------------------ points and arrows
+    def next_color(self):
+        """The next accent colour for something drawn on these axes (curves, dots, vectors)."""
+        n = getattr(self, "_plots", 0)
+        self._plots = n + 1
+        return self.theme.color(1 + n)
+
+    def _extras(self):
+        flat = self.dims == 2
+        return dict(theme=self.theme, parent=self.root, flat=flat,
+                    camera=None if flat else bpy.context.scene.camera)
+
+    def _front(self, p):
+        """2D: just in front of the grid and axes; 3D: as is."""
+        v = Vector(p)
+        if self.dims == 2:
+            v.y -= 0.02
+        return v
+
+    def dot(self, x, y, z=0, label=None, color=None, radius=None, direction="ur", label_size=None):
+        """A glowing point at (x, y[, z]), optionally labelled (LaTeX). Play Create(dot) to pop it in."""
+        from .shapes import Dot
+        big = self.theme.text_3d if self.dims == 3 else 1.0
+        return Dot(self._front(self.c2l(x, y, z)), radius=(radius or 0.06) * big, color=color or self.next_color(),
+                   label=label, direction=direction, label_size=label_size or self.theme.label_size * 0.8 * big,
+                   **self._extras())
+
+    def vector(self, x, y, z=0, start=(0, 0, 0), label=None, color=None, direction="ur", label_size=None):
+        """An arrow from start (default the origin) to (x, y[, z]). Play Create(v) to grow it."""
+        from .shapes import Arrow
+        big = self.theme.text_3d if self.dims == 3 else 1.0
+        return Arrow(self._front(self.c2l(*start)), self._front(self.c2l(x, y, z)), color=color or self.next_color(),
+                     label=label, direction=direction,
+                     label_size=label_size or self.theme.label_size * 0.8 * big, **self._extras())
+
+    def guides(self, x, y, z=0, color=None):
+        """Dashed lines from the point to the axes (2D: down to x and across to y;
+        3D: down to the floor, then to the x and y axes)."""
+        from .shapes import DashedLine, Group
+        kw = dict(color=color, theme=self.theme, parent=self.root)
+        p = self._front(self.c2l(x, y, z))
+        cx, cy = self.cross[0], self.cross[1]
+        if self.dims == 2:
+            lines = [DashedLine(p, self._front(self.c2l(x, cy)), **kw),
+                     DashedLine(p, self._front(self.c2l(cx, y)), **kw)]
+        else:
+            cz = self.cross[2]
+            base = Vector(self.c2l(x, y, cz))
+            lines = ([DashedLine(p, base, **kw)] if abs(z - cz) > 1e-9 else []) + [
+                DashedLine(base, Vector(self.c2l(x, cy, cz)), **kw),
+                DashedLine(base, Vector(self.c2l(cx, y, cz)), **kw)]
+        return Group(*lines, name="Guides", parent=self.root)
+
     # ------------------------------------------------------------ coordinates
     def c2l(self, x=0, y=0, z=0):
         """Coordinates -> position relative to the axes' root."""

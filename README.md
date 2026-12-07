@@ -26,6 +26,15 @@ h = ax.plot_parametric(lambda t: (cos(t), sin(t), t / 5), t_range=(0, 12))   # (
 self.play(Create(g), duration=2)
 ```
 
+Points, vectors and guide lines (2D and 3D; colours continue the palette after the curves):
+
+```python
+p = ax.dot(3, 2, label=r"P(3,\,2)")          # pops in; direction="ur"/"u"/"r"/... places the label
+g = ax.guides(3, 2)                           # dashed lines to the axes (3D: via the floor)
+v = ax.vector(1, 3, label=r"ec v")          # arrow from the origin (start= for another tail)
+self.play(Create(p), Create(g), Create(v))
+```
+
 3D: the camera frames things for you and moves along arcs.
 
 ```python
@@ -80,6 +89,7 @@ shows it in 2D and 3D.
 |---|---|
 | `scene.py` | `Scene` (timeline in seconds, `play`, `wait`, `at=`, `background=`, `mark`, `build`), `Camera` (`flat`, `orbit`, `frame`) |
 | `axes.py` | `Axes` (2D), `ThreeDAxes`, `Grid`, `c2p()` coordinate -> world position; per-axis `colors` |
+| `shapes.py` | `Dot`, `Arrow`, `DashedLine`, `Group` (also usable without axes) |
 | `plot.py` | `Graph`: `ax.plot(f)`, `ax.plot_parametric(f)` |
 | `tex.py` | `Tex`: LaTeX via latex + dvisvgm |
 | `animations.py` | `Create`, `FadeIn`, `FadeOut`, `MoveCamera`, `OrbitCamera` |

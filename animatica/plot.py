@@ -169,8 +169,6 @@ def plot_parametric(axes, fn, t_range=(0, 1), color=None, stroke=None, samples=4
 
 def _make(axes, segs, color, stroke):
     th = axes.theme
-    n = getattr(axes, "_plots", 0)
-    axes._plots = n + 1
-    color = color or th.color(1 + n)          # palette[0] is the axes' white: curves use the accents
+    color = color or axes.next_color()        # palette[0] is the axes' white: curves use the accents
     g = Graph(axes, segs, color, stroke or th.stroke * th.plot_stroke, th)
     return g
