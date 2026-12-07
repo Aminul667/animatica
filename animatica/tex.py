@@ -233,3 +233,60 @@ class Tex(Mob):
         self.root.scale = (s, s, s)
         self.root.rotation_euler = ORIENT[orient]
         self.width, self.height = (hi.x - lo.x) * s, (hi.y - lo.y) * s
+
+    # ------------------------------------------------------------ picking a term
+    def part(self, latex=None, occurrence=0, glyphs=None):
+        """A term of this expression, to mark (Box, Underline, Note) or Indicate.
+            eq.part("x^2")                 # the symbols of x^2 in eq
+            eq.part("x", occurrence=1)     # the second x
+            eq.part(glyphs=range(3, 6))    # symbols 3 to 5, counted left to right
+        The term is compiled on its own and found in the expression by the shapes of its symbols."""
+        if glyphs is not None:
+            return Part(self, [self.glyphs[i] for i in glyphs])
+        if latex is None:
+            return Part(self, list(self.glyphs))
+        sub = _import_glyphs(svg_for(latex, True, self.theme.tex_preamble))
+        want = [_signature(g) for g in sub]
+        for g in sub:
+            data = g.data
+            bpy.data.objects.remove(g, do_unlink=True)
+            bpy.data.curves.remove(data)
+        n = len(want)
+        for loose in (False, True):        # exact shapes first; then ignore the width/height ratio
+            same = (lambda a, b: a[:2] == b[:2]) if loose else (lambda a, b: a == b)
+            hits = [i for i in range(len(self.signatures) - n + 1)
+                    if all(same(self.signatures[i + k], want[k]) for k in range(n))]
+            if hits:
+                if occurrence >= len(hits):
+                    raise ValueError(f"{latex!r} appears {len(hits)} time(s) in {self.latex!r}; "
+                                     f"occurrence={occurrence} is too many")
+                i = hits[occurrence]
+                return Part(self, self.glyphs[i:i + n])
+        raise ValueError(f"{latex!r} was not found in {self.latex!r}")
+
+
+class Part:
+    """Some symbols of a Tex (see Tex.part). Marks attach to the Tex, so they follow it."""
+
+    def __init__(self, tex, glyphs):
+        self.tex, self.glyphs = tex, glyphs
+        self.glyph_mats = [tex.glyph_mats[tex.glyphs.index(g)] for g in glyphs]
+
+    def frame(self):
+        """World-space (centre, right, up, half width, half height) of the symbols' ink, measured
+        in the Tex's own plane: right and up are its unit directions."""
+        from .scene import _world
+        w = _world(self.tex.root)
+        right = (w.to_3x3() @ Vector((1, 0, 0))).normalized()
+        up = (w.to_3x3() @ Vector((0, 1, 0))).normalized()
+        pts = []
+        for g in self.glyphs:
+            m = _world(g)
+            for sp in g.data.splines:
+                pts += [m @ p.co for p in sp.bezier_points] + [m @ Vector(p.co[:3]) for p in sp.points]
+        xs, ys = [p.dot(right) for p in pts], [p.dot(up) for p in pts]
+        o = w.to_translation()
+        depth = o - right * o.dot(right) - up * o.dot(up)          # the plane's offset
+        cx, cy = (min(xs) + max(xs)) / 2, (min(ys) + max(ys)) / 2
+        centre = depth + right * cx + up * cy
+        return centre, right, up, (max(xs) - min(xs)) / 2, (max(ys) - min(ys)) / 2

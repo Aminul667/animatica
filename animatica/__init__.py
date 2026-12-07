@@ -21,12 +21,13 @@ except ImportError:          # imported by the command-line tool: skip the Blend
 if bpy is not None:
     from .theme import Theme, DEFAULT, GLOW, FONTS, TIPS, rgba  # noqa: F401
     from .mob import Mob  # noqa: F401
-    from .tex import Tex  # noqa: F401
+    from .tex import Tex, Part  # noqa: F401
     from .axes import Axes, ThreeDAxes, Grid  # noqa: F401
     from .plot import Graph  # noqa: F401
     from .surface import Surface  # noqa: F401
     from .regions import Area, Riemann, Polygon  # noqa: F401
     from .shapes import Dot, Arrow, DashedLine, Group  # noqa: F401
+    from .marks import Box, Underline, Note  # noqa: F401
     from .animations import (Animation, Create, FadeIn, FadeOut, MoveCamera, OrbitCamera,  # noqa: F401
-                             Write, LightUp, Transform, Refine)
+                             Write, LightUp, Transform, Refine, Indicate)
     from .scene import Scene, Camera  # noqa: F401

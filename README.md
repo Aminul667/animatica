@@ -69,6 +69,17 @@ self.play(Transform(eq1, eq2), duration=1.6)               # shared symbols glid
 # matching: whole words first (x^2, 2ab), then single symbols by least travel; exponents stay exponents
 ```
 
+Pointing at a term: name it in LaTeX with `eq.part(...)` (`occurrence=1` for the second one).
+Marks attach to the equation and follow it; the colour is the theme highlight unless given.
+
+```python
+eq = Tex(r"\int_0^1 x^2\,dx = ?", height=0.9)
+self.play(Create(Box(eq.part("?"))))                         # a rounded box draws itself around it
+self.play(Create(Underline(eq.part("x^2"))))                 # a line draws under it, left to right
+self.play(Create(Note(eq.part("x^2"), "the height of each strip", direction="d")))   # arrow, then note
+self.play(Indicate(eq.part("?")))                            # swells and flashes, then settles
+```
+
 3D: the camera frames things for you and moves along arcs.
 
 ```python
@@ -155,8 +166,9 @@ DEFAULT.update(highlight="pink")
 | `regions.py` | `Area`, `Riemann`, `Polygon` (filled shapes with outlines; `Refine` splits rectangles) |
 | `surface.py` | `Surface`: `ax.surface(f)` |
 | `plot.py` | `Graph`: `ax.plot(f)`, `ax.plot_parametric(f)` |
-| `tex.py` | `Tex`: LaTeX via latex + dvisvgm |
-| `animations.py` | `Create`, `FadeIn`, `FadeOut`, `Write`, `LightUp`, `Transform`, `Refine`, `MoveCamera`, `OrbitCamera` |
+| `tex.py` | `Tex`: LaTeX via latex + dvisvgm; `eq.part("x^2")` picks a term |
+| `marks.py` | `Box`, `Underline`, `Note` (arrow + text) pointing at a term |
+| `animations.py` | `Create`, `FadeIn`, `FadeOut`, `Write`, `LightUp`, `Transform`, `Refine`, `Indicate`, `MoveCamera`, `OrbitCamera` |
 | `declutter.py` | moves overlapping 3D text out of the way along the camera's path |
 | `theme.py` | colours, line width, look (`DEFAULT`, the `GLOW` preset): the visual identity |
 | `effects.py` | bloom + vignette (compositor), glossy floor; applied by `Scene.build()` |

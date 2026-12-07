@@ -157,6 +157,52 @@ class LightUp(Animation):
         tex._alpha = 1.0
 
 
+class Indicate(Animation):
+    """Draw the eye to a term: it swells a little and flashes in the highlight colour, then settles.
+        self.play(Indicate(eq.part("?")), duration=1)
+    Works on a Tex, a part of one (Tex.part), or any mob (which then just swells).
+    scale: how much it grows; color: the flash colour (default: the theme's highlight)."""
+
+    def __init__(self, target, scale=1.2, color=None, **kw):
+        super().__init__(target, **kw)
+        self.k, self.color = scale, color
+
+    def apply(self, scene, f0, f1):
+        from .theme import DEFAULT, rgba
+        t = self.mob
+        peak = f0 + max(1, round((f1 - f0) * 0.4))
+        glyphs = getattr(t, "glyphs", None)
+        if not glyphs:                                       # any mob: swell the whole thing
+            s = t.root.scale.copy()
+            key(t.root, "scale", f0, s, "smooth")
+            key(t.root, "scale", peak, s * self.k, "smooth")
+            key(t.root, "scale", f1, s, "smooth")
+            t.root.scale = s
+            return
+        theme = getattr(getattr(t, "tex", t), "theme", DEFAULT)
+        flash = rgba(self.color or theme.highlight_color)
+        locs = [value_at(g, "location", f0) for g in glyphs]
+        lo = Vector(map(min, *locs)) if len(locs) > 1 else locs[0]
+        hi = Vector(map(max, *locs)) if len(locs) > 1 else locs[0]
+        c = (lo + hi) / 2                                    # grow about the term's centre
+        for g, m, home in zip(glyphs, t.glyph_mats, locs):
+            s = value_at(g, "scale", f0)
+            key(g, "location", f0, home, "smooth")
+            key(g, "location", peak, c + (home - c) * self.k, "smooth")
+            key(g, "location", f1, home, "smooth")
+            key(g, "scale", f0, s, "smooth")
+            key(g, "scale", peak, s * self.k, "smooth")
+            key(g, "scale", f1, s, "smooth")
+            g.location, g.scale = home, s
+            b = m.node_tree.nodes["Principled BSDF"]
+            em = b.inputs["Emission Color" if "Emission Color" in b.inputs else "Emission"]
+            base = tuple(em.default_value)
+            key(em, "default_value", f0, base, "smooth")
+            key(em, "default_value", peak, flash, "smooth")
+            key(em, "default_value", f1, base, "smooth")
+            em.default_value = base
+
+
 class Write(Animation):
     """Handwriting: a glowing pen traces each symbol's outline, then the symbol fills in while the
     bright outline fades away. Symbols follow each other left to right, overlapping.
