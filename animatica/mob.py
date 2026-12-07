@@ -63,12 +63,34 @@ class Mob:
         self.root.rotation_euler = r
         return self
 
-    def face_camera(self, camera_obj):
-        """Keep facing the camera (labels in 3D)."""
+    def face_camera(self, camera, even_size=True):
+        """Keep facing the camera (labels in 3D). camera: a Scene's Camera or the camera object.
+        even_size: under perspective, scale with distance from the camera so near and far text
+        look the same size (it still grows and shrinks with zooming, like the rest of the scene)."""
+        cam = getattr(camera, "obj", camera)
         c = self.root.constraints.new("TRACK_TO")
-        c.target = camera_obj
+        c.target = cam
         c.track_axis = "TRACK_Z"
         c.up_axis = "UP_Y"
+        if even_size and cam.parent is not None:
+            # scale a child "size" empty, never the root: a driver that reads the root's own
+            # position to set the root's own scale would be a dependency loop
+            size = empty(self.name + "Size")
+            size.parent = self.root
+            for o in self.parts:
+                if o.parent == self.root:
+                    o.parent = size
+            for i in range(3):
+                drv = size.driver_add("scale", i).driver
+                drv.type = "SCRIPTED"
+                for name, a, b in (("d", self.root, cam), ("r", cam, cam.parent)):
+                    v = drv.variables.new()
+                    v.name, v.type = name, "LOC_DIFF"
+                    v.targets[0].id, v.targets[1].id = a, b
+                v = drv.variables.new()
+                v.name, v.type = "p", "SINGLE_PROP"
+                v.targets[0].id_type, v.targets[0].id, v.targets[0].data_path = "OBJECT", cam, '["persp"]'
+                drv.expression = "d / r if p else 1"
         return self
 
     # ------------------------------------------------------------ keyed state (used by animations)

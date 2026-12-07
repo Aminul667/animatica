@@ -18,6 +18,19 @@ class MyVideo(Scene):
         self.mark("end")                                   # marker on Blender's timeline
 ```
 
+3D: the camera frames things for you and moves along arcs.
+
+```python
+ax = ThreeDAxes(x_range=(0, 4, 1), y_range=(0, 4, 1), z_range=(0, 3, 1), numbers=True, labels=("x", "y", "z"))
+self.camera.frame(ax, theta=-60, phi=65)                   # aim + zoom to fit (orbit(...) to place by hand)
+self.play(Create(ax), duration=2)
+self.play(OrbitCamera(90, frame=[ax]), duration=4)        # turn around the target, staying in frame
+self.play(MoveCamera(phi=40), duration=2)                  # any of theta, phi, distance, target, lens, width
+self.play(OrbitCamera(360, ease="linear"), duration=20, background=True)   # runs under later animations
+```
+
+3D numbers and labels face the camera and keep one size on screen, near or far.
+
 A file can hold several scenes. Render with the `animatica` command (installed with `pip install -e .`):
 
 ```
@@ -44,10 +57,10 @@ In Blender's **Scripting** tab, end the script with `MyVideo().build()` to rebui
 
 | Module | What |
 |---|---|
-| `scene.py` | `Scene` (timeline in seconds, `play`, `wait`, `at=`, `mark`, `build`), `Camera` (`flat`, `orbit`) |
+| `scene.py` | `Scene` (timeline in seconds, `play`, `wait`, `at=`, `background=`, `mark`, `build`), `Camera` (`flat`, `orbit`, `frame`) |
 | `axes.py` | `Axes` (2D), `ThreeDAxes`, `Grid`, `c2p()` coordinate -> world position; per-axis `colors` |
 | `tex.py` | `Tex`: LaTeX via latex + dvisvgm |
-| `animations.py` | `Create`, `FadeIn`, `FadeOut` |
+| `animations.py` | `Create`, `FadeIn`, `FadeOut`, `MoveCamera`, `OrbitCamera` |
 | `theme.py` | colours, line width, flat/lit look: the visual identity |
 | `render.py` | engine/GPU setup, stills, MP4 |
 | `config.py` | quality presets (l, p, m, h, k) |

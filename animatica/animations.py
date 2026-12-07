@@ -53,3 +53,44 @@ class FadeOut(Animation):
             key(m.root, "location", f0, start, self.ease)
             key(m.root, "location", f1, start + self.offset, self.ease)
             m.root.location = start
+
+
+class MoveCamera(Animation):
+    """Move the scene camera to new angles / distance / target, along an arc around the target.
+        self.play(MoveCamera(theta=30, phi=50), duration=3)
+        self.play(MoveCamera(frame=[ax]), duration=2)       # re-frame onto mobs (from the end angles)
+    Anything not given stays as it is."""
+
+    def __init__(self, theta=None, phi=None, distance=None, target=None, lens=None, width=None,
+                 frame=None, margin=0.08, **kw):
+        super().__init__(None, **kw)
+        self.change = dict(theta=theta, phi=phi, distance=distance, target=target, lens=lens, width=width)
+        self.frame_mobs, self.margin = frame, margin
+
+    def _end_state(self, cam):
+        st = dict(cam.state)
+        st.update({k: (tuple(v) if k == "target" else float(v)) for k, v in self.change.items() if v is not None})
+        if self.frame_mobs:
+            st.update(cam.fit(self.frame_mobs, st, self.margin))
+        return st
+
+    def apply(self, scene, f0, f1):
+        cam = scene.camera
+        end = self._end_state(cam)
+        cam._key(f0, self.ease)
+        cam._key(f1, self.ease, end)
+        cam.state = end
+
+
+class OrbitCamera(MoveCamera):
+    """Turn the camera around its target by `degrees` (positive = counter-clockwise seen from above).
+        self.play(OrbitCamera(90), duration=4)
+        self.play(OrbitCamera(360, ease="linear"), duration=20, background=True)   # slow ambient spin"""
+
+    def __init__(self, degrees=90, phi=None, **kw):
+        super().__init__(phi=phi, **kw)
+        self.degrees = degrees
+
+    def _end_state(self, cam):
+        self.change["theta"] = cam.state["theta"] + self.degrees
+        return super()._end_state(cam)

@@ -18,40 +18,136 @@ from .theme import DEFAULT, rgba
 
 
 class Camera:
+    """The camera sits on a pivot ("rig") at the point it looks at:
+        rig.location = target, rig rotation = (phi, 0, theta + 90 deg), camera at distance along the rig's Z.
+    Angles are keyframed, so camera moves follow an arc around the target, never a straight cut.
+
+    theta: angle around Z (-90 = from the front, looking along +Y); phi: down from straight above
+    (90 = eye level). Perspective uses lens (mm); orthographic uses width (visible world units)."""
+
     def __init__(self, scene):
         self.scene = scene
+        self.rig = empty("CameraRig")
         self.obj = link(bpy.data.objects.new("Camera", bpy.data.cameras.new("Camera")))
+        self.obj.parent = self.rig
         self.obj.data.clip_end = 1000
         self.obj.data.sensor_width = 36
+        self.obj["persp"] = 1          # read by drivers that keep 3D text evenly sized
         scene.bscene.camera = self.obj
-        self.target = empty("CameraTarget")
-        c = self.obj.constraints.new("TRACK_TO")
-        c.target = self.target
-        c.track_axis, c.up_axis = "TRACK_NEGATIVE_Z", "UP_Y"
+        self.state = dict(theta=-90.0, phi=90.0, distance=50.0, target=(0.0, 0.0, 0.0), lens=50.0,
+                          width=14.2, ortho=True)
 
-    def _key(self, location, target):
-        f = self.scene.frame()
-        key(self.obj, "location", f, Vector(location), "step")
-        key(self.target, "location", f, Vector(target), "step")
+    target = property(lambda self: self.rig)     # the empty the camera looks at
 
+    # ------------------------------------------------------------ keyed state
+    def _set_type(self, ortho):
+        self.state["ortho"] = ortho
+        self.obj.data.type = "ORTHO" if ortho else "PERSP"
+        self.obj["persp"] = 0 if ortho else 1
+
+    def _key(self, frame, ease="step", state=None):
+        st = state or self.state
+        key(self.rig, "location", frame, Vector(st["target"]), ease)
+        key(self.rig, "rotation_euler", frame,
+            Vector((math.radians(st["phi"]), 0.0, math.radians(st["theta"] + 90))), ease)
+        key(self.obj, "location", frame, Vector((0, 0, st["distance"])), ease)
+        key(self.obj.data, "lens", frame, st["lens"], ease)
+        key(self.obj.data, "ortho_scale", frame, st["width"], ease)
+
+    # ------------------------------------------------------------ setups (instant, at the current time)
     def flat(self, center=(0, 0), width=14.2):
         """2D view: orthographic, looking at the XZ plane. width = visible width in world units."""
         cx, cz = center
-        self.obj.data.type = "ORTHO"
-        self.obj.data.ortho_scale = width
-        self._key((cx, -50, cz), (cx, 0, cz))
+        self._set_type(True)
+        self.state.update(theta=-90.0, phi=90.0, distance=50.0, target=(cx, 0.0, cz), width=width)
+        self._key(self.scene.frame())
         return self
 
-    def orbit(self, theta=-60, phi=65, distance=12, target=(0, 0, 0), lens=50):
-        """3D view. theta: angle around Z (-90 = from the front); phi: down from straight above
-        (90 = eye level); distance from target."""
-        th, ph = math.radians(theta), math.radians(phi)
-        t = Vector(target)
-        pos = t + distance * Vector((math.sin(ph) * math.cos(th), math.sin(ph) * math.sin(th), math.cos(ph)))
-        self.obj.data.type = "PERSP"
-        self.obj.data.lens = lens
-        self._key(pos, t)
+    def orbit(self, theta=-60, phi=65, distance=12, target=(0, 0, 0), lens=50, ortho=False, width=None):
+        """3D view from angles around target. ortho=True: no perspective (width = visible width)."""
+        self._set_type(ortho)
+        self.state.update(theta=float(theta), phi=float(phi), distance=float(distance),
+                          target=tuple(target), lens=float(lens))
+        if width:
+            self.state["width"] = float(width)
+        self._key(self.scene.frame())
         return self
+
+    def frame(self, *mobs, theta=None, phi=None, lens=None, ortho=None, margin=0.08):
+        """Aim and zoom so the mobs fill the view (margin: free border, fraction of the frame).
+        Angles / lens not given keep their current values. ortho: default perspective when angles
+        are given (a 3D view), otherwise unchanged (e.g. frame(ax) on a flat 2D view)."""
+        if ortho is None and (theta is not None or phi is not None):
+            ortho = False
+        if ortho is not None:
+            self._set_type(ortho)
+        st = self.state
+        for k, v in (("theta", theta), ("phi", phi), ("lens", lens)):
+            if v is not None:
+                st[k] = float(v)
+        st.update(self.fit(mobs, st, margin))
+        self._key(self.scene.frame())
+        return self
+
+    # ------------------------------------------------------------ framing maths
+    def basis(self, theta, phi):
+        """(right, up, toward-camera) unit vectors for these angles."""
+        th, ph = math.radians(theta), math.radians(phi)
+        right = Vector((-math.sin(th), math.cos(th), 0))
+        up = Vector((-math.cos(ph) * math.cos(th), -math.cos(ph) * math.sin(th), math.sin(ph)))
+        back = Vector((math.sin(ph) * math.cos(th), math.sin(ph) * math.sin(th), math.cos(ph)))
+        return right, up, back
+
+    def fit(self, mobs, st, margin=0.08):
+        """Target and distance (perspective) or width (ortho) that frame the mobs."""
+        pts = _corners(mobs)
+        if not pts:
+            return {}
+        r = self.scene.bscene.render
+        aspect = r.resolution_x / r.resolution_y
+        right, up, back = self.basis(st["theta"], st["phi"])
+        keep = 1 - 2 * margin
+        c = sum(pts, Vector()) / len(pts)
+        if st["ortho"]:
+            xs = [(p - c).dot(right) for p in pts]
+            ys = [(p - c).dot(up) for p in pts]
+            c = c + right * (max(xs) + min(xs)) / 2 + up * (max(ys) + min(ys)) / 2
+            w = max((max(xs) - min(xs)) / keep, (max(ys) - min(ys)) * aspect / keep)
+            return dict(target=tuple(c), width=max(w, 1e-3), distance=max(st["distance"], 50.0))
+        tx = 18 / st["lens"] if aspect >= 1 else 18 / st["lens"] * aspect   # tan(half the horizontal fov)
+        ty = tx / aspect
+        d = 0.0
+        for _ in range(4):        # distance to fit, then re-centre on the projected extents
+            rel = [((p - c).dot(right), (p - c).dot(up), (p - c).dot(back)) for p in pts]
+            d = max(max(z + abs(x) / (tx * keep), z + abs(y) / (ty * keep)) for x, y, z in rel)
+            sx = [x / (d - z) for x, y, z in rel]
+            sy = [y / (d - z) for x, y, z in rel]
+            c = c + right * (max(sx) + min(sx)) / 2 * d + up * (max(sy) + min(sy)) / 2 * d
+        return dict(target=tuple(c), distance=d)
+
+
+def _world(o):
+    """World matrix from the parent chain (matrix_world is stale for objects still hidden)."""
+    m = o.matrix_basis
+    while o.parent is not None:
+        m = o.parent.matrix_basis @ o.matrix_parent_inverse @ m
+        o = o.parent
+    return m
+
+
+def _corners(mobs):
+    """World-space bounding-box corners of everything in the mobs."""
+    pts = []
+    for m in mobs:
+        for o in m.parts:
+            w = _world(o)
+            if o.type == "CURVE":         # a hidden curve's bound_box is a dummy: use its points
+                for sp in o.data.splines:
+                    pts += [w @ Vector(p.co[:3]) for p in sp.points]
+                    pts += [w @ p.co for p in sp.bezier_points]
+            elif o.type in ("MESH", "FONT", "SURFACE"):
+                pts += [w @ Vector(co) for co in o.bound_box]
+    return pts
 
 
 class Scene:
@@ -78,6 +174,7 @@ class Scene:
         for m in list(s.timeline_markers):
             s.timeline_markers.remove(m)
         self.t = 0.0
+        self.t_end = 0.0       # latest end of anything, background animations included
         self.camera = Camera(self)
         self.camera.flat()
 
@@ -95,9 +192,11 @@ class Scene:
     def frame(self, t=None):
         return 1 + round((self.t if t is None else t) * self.fps)
 
-    def play(self, *animations, duration=1.0, at=None, lag=0.0):
+    def play(self, *animations, duration=1.0, at=None, lag=0.0, background=False):
         """Run animations together. at: start time in seconds (default: now).
-        lag: delay between successive animations, as a fraction of each one's duration."""
+        lag: delay between successive animations, as a fraction of each one's duration.
+        background: don't advance the timeline, so the next play() starts alongside
+        (e.g. a slow camera orbit under the rest of the video)."""
         start = self.t if at is None else at
         end = start
         for i, a in enumerate(animations):
@@ -105,7 +204,9 @@ class Scene:
             s0 = start + i * lag * d
             a.apply(self, self.frame(s0), max(self.frame(s0) + 1, self.frame(s0 + d)))
             end = max(end, s0 + d)
-        self.t = max(self.t, end)
+        if not background:
+            self.t = max(self.t, end)
+        self.t_end = max(self.t_end, end)
 
     def wait(self, seconds=1.0):
         self.t += seconds
@@ -130,7 +231,7 @@ class Scene:
         script with  MyScene().build()  to (re)build it live."""
         self.construct()
         s = self.bscene
-        s.frame_start, s.frame_end = 1, max(2, self.frame())
+        s.frame_start, s.frame_end = 1, max(2, self.frame(max(self.t, self.t_end)))
         return self
 
     def output(self, media_dir, last_frame=False, at=None, video=True, keep_frames=False):

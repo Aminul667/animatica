@@ -51,6 +51,8 @@ class Axes(Mob):
         number_size = number_size or theme.number_size
         label_size = label_size or theme.label_size
         mats = [make(f"Axis{i}", c, look=theme.look) for i, c in enumerate(self.axis_colors)]
+        if self.dims == 3 and camera is None:
+            camera = bpy.context.scene.camera                        # 3D text faces the scene camera
         cross = [_clamp(0, r[0], r[1]) for r in self.ranges]      # where the axes meet
         self.cross = cross
 
