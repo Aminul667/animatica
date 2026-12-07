@@ -27,10 +27,11 @@ def key(owner, prop, frame, value=None, ease="smooth"):
         setattr(owner, prop, value)
     owner.keyframe_insert(prop, frame=frame)
     interp = EASE.get(ease, "BEZIER")
-    if interp != "BEZIER":
-        path = owner.path_from_id(prop)
-        for fc in fcurves(owner.id_data):
-            if fc.data_path == path:
-                for kp in fc.keyframe_points:
-                    if abs(kp.co.x - frame) < 1e-3:
-                        kp.interpolation = interp
+    # always set it: re-keying an existing keyframe keeps its old interpolation otherwise
+    # (e.g. a camera move starting on the frame where the camera was placed with a "step" key)
+    path = owner.path_from_id(prop)
+    for fc in fcurves(owner.id_data):
+        if fc.data_path == path:
+            for kp in fc.keyframe_points:
+                if abs(kp.co.x - frame) < 1e-3:
+                    kp.interpolation = interp
