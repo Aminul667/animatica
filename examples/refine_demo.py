@@ -11,10 +11,11 @@ def f(x):
 
 class RefineDemo(Scene):
     def construct(self):
-        self.camera.flat(center=(0, 0), width=9)
+        self.camera.flat()
         ax = Axes(x_range=(0, 1.2, 0.5), y_range=(0, 1.2, 0.5), x_length=6, y_length=6,
                   numbers=True, number_format="{:.1f}", grid=True, grid_minor=False)
         ax.move_to((-3, 0, -3))
+        self.camera.frame(ax, margin=0.06)          # fit the view to the axes
         self.add(ax)
         curve = ax.plot(f)
         self.add(curve)
