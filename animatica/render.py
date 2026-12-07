@@ -1,0 +1,101 @@
+"""Render settings and output: stills and MP4 (via Blender's sequencer, no ffmpeg needed)."""
+import glob
+import os
+import shutil
+import tempfile
+
+import bpy
+
+
+def enable_gpu():
+    """The Cycles device is a Blender *preference* (not saved in .blend files),
+    so it has to be switched on in every command-line render."""
+    prefs = bpy.context.preferences.addons["cycles"].preferences
+    for kind in ("OPTIX", "CUDA", "HIP", "METAL", "ONEAPI"):
+        try:
+            prefs.compute_device_type = kind
+        except TypeError:
+            continue
+        prefs.refresh_devices()
+        if any(d.type == kind for d in prefs.devices):
+            for d in prefs.devices:
+                d.use = d.type == kind
+            return kind
+    return None
+
+
+def configure(scene, engine, q):
+    """q: a quality preset from config.preset()."""
+    scene.render.resolution_x, scene.render.resolution_y = q["resolution"]
+    scene.render.resolution_percentage = 100
+    scene.render.fps = q["fps"]
+    if engine.upper() == "CYCLES":
+        scene.render.engine = "CYCLES"
+        if enable_gpu():
+            scene.cycles.device = "GPU"
+        scene.cycles.samples = q["cycles"]
+        scene.cycles.use_denoising = True
+    else:
+        for name in ("BLENDER_EEVEE", "BLENDER_EEVEE_NEXT"):
+            try:
+                scene.render.engine = name
+                break
+            except TypeError:
+                pass
+        scene.eevee.taa_render_samples = q["eevee"]
+
+
+def stills(scene, frames, out_dir, fps):
+    """PNGs named by time, e.g. stills/t03.00s.png."""
+    os.makedirs(out_dir, exist_ok=True)
+    paths = []
+    for f in frames:
+        scene.frame_set(f)
+        scene.render.image_settings.file_format = "PNG"
+        scene.render.filepath = os.path.join(out_dir, f"t{(f - 1) / fps:05.2f}s.png")
+        bpy.ops.render.render(write_still=True)
+        paths.append(scene.render.filepath)
+    return paths
+
+
+def video(scene, mp4, keep_frames=False):
+    """Render frames to a temporary folder, join them into mp4, then delete the frames
+    (unless keep_frames, in which case they stay in <video>_frames next to the mp4)."""
+    if keep_frames:
+        frames_dir = os.path.splitext(mp4)[0] + "_frames"
+        os.makedirs(frames_dir, exist_ok=True)
+        for old in glob.glob(os.path.join(frames_dir, "f_*.png")):
+            os.remove(old)
+    else:
+        frames_dir = tempfile.mkdtemp(prefix="animatica_frames_")
+    scene.render.image_settings.file_format = "PNG"
+    scene.render.filepath = os.path.join(frames_dir, "f_")
+    bpy.ops.render.render(animation=True)
+    files = sorted(glob.glob(os.path.join(frames_dir, "f_*.png")))
+
+    st = bpy.data.scenes.new("animatica_stitch")
+    st.render.fps = scene.render.fps
+    st.render.resolution_x = scene.render.resolution_x
+    st.render.resolution_y = scene.render.resolution_y
+    st.view_settings.view_transform = "Standard"
+    se = st.sequence_editor_create()
+    strips = se.strips if hasattr(se, "strips") else se.sequences
+    strip = strips.new_image("frames", files[0], channel=1, frame_start=1)
+    for p in files[1:]:
+        strip.elements.append(os.path.basename(p))
+    st.frame_start, st.frame_end = 1, len(files)
+    img = st.render.image_settings
+    if hasattr(img, "media_type"):
+        img.media_type = "VIDEO"
+    img.file_format = "FFMPEG"
+    st.render.ffmpeg.format = "MPEG4"
+    st.render.ffmpeg.codec = "H264"
+    st.render.ffmpeg.constant_rate_factor = "HIGH"
+    st.render.use_sequencer = True
+    st.render.use_file_extension = False
+    st.render.filepath = mp4
+    bpy.ops.render.render(animation=True, scene=st.name)
+    bpy.data.scenes.remove(st)
+    if not keep_frames:
+        shutil.rmtree(frames_dir, ignore_errors=True)
+    return mp4

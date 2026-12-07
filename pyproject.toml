@@ -1,0 +1,15 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "animatica"
+version = "0.1.0"
+description = "Reusable building blocks for scripted Blender videos"
+requires-python = ">=3.10"
+
+[project.scripts]
+animatica = "animatica.cli:main"
+
+[tool.setuptools]
+packages = ["animatica"]

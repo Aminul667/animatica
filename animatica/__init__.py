@@ -1,0 +1,27 @@
+"""Animatica: reusable building blocks for scripted Blender videos.
+
+    from animatica import *
+
+    class Intro(Scene):
+        def construct(self):
+            ax = Axes(x_range=(-1, 5, 1), y_range=(-1, 3, 1), numbers=True, labels=("x", "y"), grid=True)
+            self.play(Create(ax), duration=2)
+            self.wait(1)
+
+Render with the command (see `animatica -h`):
+    animatica intro.py Intro            preview (540p24)
+    animatica intro.py Intro -qh -p     1080p60, then open it
+    animatica intro.py Intro -s         last frame as a PNG
+"""
+try:
+    import bpy  # noqa: F401  (only available inside Blender)
+except ImportError:          # imported by the command-line tool: skip the Blender parts
+    bpy = None
+
+if bpy is not None:
+    from .theme import Theme, DEFAULT, FONTS, TIPS, rgba  # noqa: F401
+    from .mob import Mob  # noqa: F401
+    from .tex import Tex  # noqa: F401
+    from .axes import Axes, ThreeDAxes, Grid  # noqa: F401
+    from .animations import Animation, Create, FadeIn, FadeOut  # noqa: F401
+    from .scene import Scene, Camera  # noqa: F401

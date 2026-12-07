@@ -1,0 +1,134 @@
+"""The `animatica` command (runs in normal Python; starts Blender in the background).
+
+    animatica scene.py MyScene            preview quality (540p, 24 fps)
+    animatica scene.py MyScene -ql        480p15   | -qm 720p30 | -qh 1080p60 | -qk 2160p60
+    animatica scene.py MyScene -s         still of the last frame
+    animatica scene.py MyScene --at 2,4.5 stills at those times (seconds)
+    animatica scene.py MyScene -p         open the result when finished
+    animatica scene.py -a                 every scene in the file
+    animatica scene.py MyScene --blend    only build media/MyScene/MyScene.blend
+    animatica --set-blender "C:/.../blender.exe"   remember which Blender to use
+"""
+import argparse
+import glob
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+
+PACKAGE_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+RUNNER = os.path.join(os.path.dirname(os.path.abspath(__file__)), "runner.py")
+CONFIG = os.path.join(os.environ.get("APPDATA", os.path.expanduser("~")), "animatica", "config.json")
+
+
+def _load_config():
+    try:
+        with open(CONFIG, encoding="utf-8") as fh:
+            return json.load(fh)
+    except (OSError, ValueError):
+        return {}
+
+
+def _version_key(path):
+    return [int(n) for n in re.findall(r"\d+", os.path.basename(os.path.dirname(path)))]
+
+
+def find_blender(explicit=None):
+    candidates = [explicit, os.environ.get("ANIMATICA_BLENDER"), _load_config().get("blender")]
+    for c in candidates:
+        if c and os.path.isfile(c):
+            return c
+    found = []
+    for base in (os.environ.get("ProgramFiles", r"C:\Program Files"), os.environ.get("ProgramFiles(x86)", "")):
+        if base:
+            found += glob.glob(os.path.join(base, "Blender Foundation", "Blender*", "blender.exe"))
+    if found:
+        return sorted(found, key=_version_key)[-1]             # newest installed version
+    return shutil.which("blender")
+
+
+def main(argv=None):
+    p = argparse.ArgumentParser(prog="animatica", description="Render Animatica scenes with Blender.")
+    p.add_argument("file", nargs="?", help="the scene script (.py)")
+    p.add_argument("scenes", nargs="*", help="scene class name(s); optional if the file has one scene")
+    p.add_argument("-q", "--quality", choices=list("lpmhk"), default="p",
+                   help="l=480p15  p=540p24 (default)  m=720p30  h=1080p60  k=2160p60")
+    p.add_argument("-s", "--last-frame", action="store_true", help="render only the last frame as a PNG")
+    p.add_argument("--at", help="render stills at these times in seconds, e.g. 1.5,4")
+    p.add_argument("-p", "--open", action="store_true", help="open the result when done")
+    p.add_argument("-a", "--all", action="store_true", help="render every scene in the file")
+    p.add_argument("--blend", action="store_true", help="only build the .blend file, no rendering")
+    p.add_argument("--keep-frames", action="store_true", help="keep the PNG frames of a video")
+    p.add_argument("--blender", help="path to blender.exe for this run")
+    p.add_argument("--set-blender", metavar="PATH", help="remember this blender.exe for future runs")
+    args = p.parse_args(argv)
+
+    if args.set_blender:
+        if not os.path.isfile(args.set_blender):
+            sys.exit(f"Not a file: {args.set_blender}")
+        os.makedirs(os.path.dirname(CONFIG), exist_ok=True)
+        cfg = _load_config()
+        cfg["blender"] = os.path.abspath(args.set_blender)
+        with open(CONFIG, "w", encoding="utf-8") as fh:
+            json.dump(cfg, fh, indent=2)
+        print(f"Saved: {cfg['blender']}")
+        if not args.file:
+            return
+    if not args.file:
+        p.print_help()
+        return
+    if not os.path.isfile(args.file):
+        sys.exit(f"Script not found: {args.file}")
+    blender = find_blender(args.blender)
+    if not blender:
+        sys.exit("Blender not found. Use --set-blender \"C:/path/to/blender.exe\".")
+
+    opts = {
+        "package_root": PACKAGE_ROOT,
+        "script": os.path.abspath(args.file),
+        "scenes": args.scenes,
+        "all": args.all,
+        "quality": args.quality,
+        "last_frame": args.last_frame,
+        "at": [float(t) for t in args.at.split(",")] if args.at else [],
+        "blend_only": args.blend,
+        "keep_frames": args.keep_frames,
+    }
+    cmd = [blender, "-b", "--factory-startup", "--python", RUNNER, "--", json.dumps(opts)]
+    results, log = [], []
+    total = None
+    proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+                            encoding="utf-8", errors="replace", stdin=subprocess.DEVNULL)
+    for line in proc.stdout:
+        line = line.rstrip()
+        log.append(line)
+        if line.startswith("ANIMATICA built"):
+            print(line[len("ANIMATICA "):])
+            m = re.search(r"(\d+) frames", line)
+            total = int(m.group(1)) if m else None
+        elif line.startswith("ANIMATICA_RESULT"):
+            kind, path = line.split(" ", 2)[1:]
+            results.append((kind, path))
+            if kind != "blend":
+                print(f"\n{kind}: {path}")
+        elif line.startswith("ANIMATICA_ERROR"):
+            print("\nERROR:", line[len("ANIMATICA_ERROR "):])
+        elif "Saved:" in line and "f_" in line and total:
+            m = re.search(r"f_(\d+)", line)
+            if m:
+                print(f"\rrendering frame {int(m.group(1))}/{total}", end="", flush=True)
+    code = proc.wait()
+    if code != 0:
+        if code != 2:                                   # 2 = a usage error already explained above
+            tail = [ln for ln in log if ln.strip() and not ln.startswith("ANIMATICA")][-25:]
+            print("\n--- Blender output (last lines) ---\n" + "\n".join(tail))
+        sys.exit(code)
+    if args.open and results:
+        target = [r for r in results if r[0] != "blend"] or results
+        os.startfile(target[-1][1])
+
+
+if __name__ == "__main__":
+    main()

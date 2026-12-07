@@ -1,0 +1,57 @@
+# Animatica
+
+Reusable building blocks for scripted Blender videos (Blender 5.3, Python). Grows as videos need it:
+anything needed by a second video moves in here.
+
+## Use in a video
+
+```python
+from animatica import *
+
+class MyVideo(Scene):
+    def construct(self):
+        self.camera.flat(center=(2, 1), width=10)          # 2D view   (or self.camera.orbit(...) for 3D)
+        ax = Axes(x_range=(-1, 5, 1), y_range=(-1, 3, 1), numbers=True, labels=("x", "y"),
+                  grid=True, colors=("#E57373", "#81C784"))
+        self.play(Create(ax), duration=2)                  # sequential timing...
+        self.play(FadeOut(ax), at=6.0)                     # ...or an exact timestamp (seconds)
+        self.mark("end")                                   # marker on Blender's timeline
+```
+
+A file can hold several scenes. Render with the `animatica` command (installed with `pip install -e .`):
+
+```
+animatica my_video.py MyVideo          preview, 540p24 (default)
+animatica my_video.py MyVideo -ql      480p15   (-qm 720p30, -qh 1080p60, -qk 2160p60)
+animatica my_video.py MyVideo -s       last frame as a PNG
+animatica my_video.py MyVideo --at 2,4 stills at 2 s and 4 s
+animatica my_video.py MyVideo -p       open the result when done
+animatica my_video.py -a               every scene in the file
+animatica my_video.py MyVideo --blend  only build the .blend
+animatica --set-blender "C:/.../blender.exe"   choose the Blender (else the newest installed is used)
+```
+
+Output: `media/<Scene>/<Scene>.blend`, `media/<Scene>/<quality>.mp4` (e.g. `1080p60.mp4`),
+`media/<Scene>/stills/t02.00s.png`. Video frames are rendered to a temp folder and deleted
+(`--keep-frames` keeps them).
+
+In Blender's **Scripting** tab, end the script with `MyVideo().build()` to rebuild it live.
+
+## Contents
+
+| Module | What |
+|---|---|
+| `scene.py` | `Scene` (timeline in seconds, `play`, `wait`, `at=`, `mark`, `build`), `Camera` (`flat`, `orbit`) |
+| `axes.py` | `Axes` (2D), `ThreeDAxes`, `Grid`, `c2p()` coordinate -> world position; per-axis `colors` |
+| `tex.py` | `Tex`: LaTeX via latex + dvisvgm |
+| `animations.py` | `Create`, `FadeIn`, `FadeOut` |
+| `theme.py` | colours, line width, flat/lit look: the visual identity |
+| `render.py` | engine/GPU setup, stills, MP4 |
+| `config.py` | quality presets (l, p, m, h, k) |
+| `cli.py`, `runner.py` | the `animatica` command and its Blender-side runner |
+
+## Conventions
+
+- World Z is up. 2D content lives in the XZ plane; the default camera looks along +Y at it.
+- Everything animated is ordinary keyframes: open `media/<Scene>/<Scene>.blend` and scrub or edit by hand.
+- Visual tests: `examples/` (render with `animatica <file> -a -s` after changes and compare).
