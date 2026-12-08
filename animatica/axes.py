@@ -353,9 +353,12 @@ def _reach(v, c, lo, hi):
 class Grid(Mob):
     """Grid lines inside the axis ranges: in the axes' plane for 2D axes, on the floor (z = 0)
     for ThreeDAxes. Usually made with Axes(grid=True); also usable on its own: Grid(ax).
-    Lines are curves (not rigid rods) so later they can be bent or transformed."""
+    Lines are curves (not rigid rods) so later they can be bent or transformed.
+    at_axes: also draw the two lines the axes lie on (normally the axes cover them); needed when the
+    axes stop short of the grid's edge or move away (e.g. shifting the origin)."""
 
-    def __init__(self, axes, major=True, minor=True, divisions=4, color=None, minor_color=None, theme=DEFAULT):
+    def __init__(self, axes, major=True, minor=True, divisions=4, color=None, minor_color=None, theme=DEFAULT,
+                 at_axes=False):
         super().__init__("Grid")
         self.root.parent = axes.root
         self.axes = axes
@@ -385,11 +388,11 @@ class Grid(Mob):
             sets.append((xs / divisions, ys / divisions, mat_minor, stroke * 0.35, major))
         for sx, sy, mat, width, skip in sets:
             for x in values(x0, x1, sx, skip):
-                if abs(x - cx) > 1e-9:
+                if at_axes or abs(x - cx) > 1e-9:
                     self._line(axes.c2l(x, y0), axes.c2l(x, y1), width, mat, nudge, _reach(x, cx, x0, x1),
                                (cy - y0) / max(y1 - y0, 1e-9))
             for y in values(y0, y1, sy, skip):
-                if abs(y - cy) > 1e-9:
+                if at_axes or abs(y - cy) > 1e-9:
                     self._line(axes.c2l(x0, y), axes.c2l(x1, y), width, mat, nudge, _reach(y, cy, y0, y1),
                                (cx - x0) / max(x1 - x0, 1e-9))
 
