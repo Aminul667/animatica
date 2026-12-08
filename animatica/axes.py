@@ -123,7 +123,8 @@ class Axes(Mob):
         if not self.theme.number_italic:
             return s
         sign = "-" if s.startswith("-") else ""
-        return sign + r"\mathit{" + s.lstrip("-") + "}"
+        # \textit, not \mathit: some maths fonts (newtxsf, used with font="sans") keep \mathit digits upright
+        return sign + r"\textit{" + s.lstrip("-") + "}"
 
     def _tip(self, i, style, end, d, stroke):
         """Build the tip at the axis end. Returns (objects, how far the line stops short of end).
