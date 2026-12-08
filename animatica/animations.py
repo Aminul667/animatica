@@ -281,6 +281,73 @@ class Tug(Animation):
         r.location = home
 
 
+class Walk(Animation):
+    """Move a mob along a Path at an even pace (its position is the mob's root), drawing the path in step
+    behind it. bob: a little up-and-down per step (world units), for a walking figure; step: stride length.
+        self.play(Walk(person, route, bob=0.03), duration=5)"""
+
+    def __init__(self, mob, path, draw=True, bob=0.0, step=0.35, **kw):
+        super().__init__(mob, **kw)
+        self.path, self.draw, self.bob, self.step = path, draw, bob, step
+
+    def apply(self, scene, f0, f1):
+        from .scene import _progress
+        m, path = self.mob, self.path
+        if self.draw:
+            path._visible(f0, True, [o for o in path.parts if o.type == "CURVE"])
+            path._alpha = 1.0
+        pieces = getattr(m, "pieces", []) if self.bob else []
+        base = [p.location.z for p in pieces]
+        for f in range(f0, f1 + 1):
+            p = _progress(f0, f1, self.ease, f)
+            q = path.at(p)
+            key(m.root, "location", f, (q.x, m.root.location.y, q.z), "linear")
+            if self.draw:
+                key(path.curve, "bevel_factor_end", f, p, "linear")
+            if pieces:
+                lift = self.bob * abs(math.sin(math.pi * p * path.length / self.step))
+                for ob, z in zip(pieces, base):
+                    key(ob, "location", f, (ob.location.x, ob.location.y, z + lift), "linear")
+        for ob, z in zip(pieces, base):
+            ob.location.z = z
+
+
+class Track(Animation):
+    """Keep a LiveArrow running from a to b every frame; a and b are points or mobs (their position).
+    readout: a Coords (column=True suits a vector) that rides beside the arrow's middle and shows its
+    components, b - a, in units of `unit` world units (e.g. a grid's step); side: how far beside."""
+
+    def __init__(self, arrow, a, b, readout=None, unit=1.0, side=0.55, **kw):
+        super().__init__(arrow, **kw)
+        self.a, self.b = a, b
+        self.readout, self.unit, self.side = readout, unit, side
+
+    def apply(self, scene, f0, f1):
+        def where(x, f):
+            return value_at(x.root, "location", f) if hasattr(x, "root") else Vector(x)
+
+        arrow, r = self.mob, self.readout
+        arrow._visible(f0, True)
+        flip = 1.0
+        for f in range(f0, f1 + 1):
+            a, b = where(self.a, f), where(self.b, f)
+            arrow.set(f, a, b)
+            if r is None:
+                continue
+            d = b - a
+            r.x.set(f, d.x / self.unit)
+            r.y.set(f, d.z / self.unit)
+            L = math.hypot(d.x, d.z)
+            if L > 1e-6:
+                n = Vector((-d.z / L, 0, d.x / L))              # to the arrow's left...
+                flip = 1.0 if n.z >= -0.2 else -1.0             # ...or right, so the label stays above-ish
+                n *= flip
+            else:
+                n = Vector((0, 0, 1))
+            c = (a + b) / 2 + n * (self.side + r.width / 2)
+            key(r.root, "location", f, (c.x, r.root.location.y, c.z), "linear")
+
+
 class HeadToTail(Animation):
     """Slide vector v so it starts where vector onto ends (adding vectors head to tail).
         self.play(HeadToTail(v, u), duration=1.2)

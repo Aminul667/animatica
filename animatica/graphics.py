@@ -275,6 +275,19 @@ def _glyph_home(s):
     return house, door
 
 
+def _glyph_mailbox(s):
+    post = [(-0.05 * s, -0.46 * s), (0.05 * s, -0.46 * s), (0.05 * s, -0.06 * s), (-0.05 * s, -0.06 * s)]
+    box = [(-0.36 * s, -0.08 * s), (0.36 * s, -0.08 * s), (0.36 * s, 0.14 * s)]
+    for k in range(13):                                       # an arched top
+        a = math.pi * k / 12
+        box.append((0.36 * s * math.cos(a), 0.14 * s + 0.2 * s * math.sin(a)))
+    box.append((-0.36 * s, 0.14 * s))
+    slot = [(-0.2 * s, 0.06 * s), (0.2 * s, 0.06 * s), (0.2 * s, 0.11 * s), (-0.2 * s, 0.11 * s)]
+    pole = [(0.24 * s, 0.1 * s), (0.29 * s, 0.1 * s), (0.29 * s, 0.46 * s), (0.24 * s, 0.46 * s)]
+    banner = [(0.29 * s, 0.32 * s), (0.46 * s, 0.32 * s), (0.46 * s, 0.46 * s), (0.29 * s, 0.46 * s)]
+    return post, box, slot, pole, banner
+
+
 def _glyph_store(s):
     body = [(-0.40 * s, -0.42 * s), (0.40 * s, -0.42 * s), (0.40 * s, 0.06 * s), (-0.40 * s, 0.06 * s)]
     awning = [(0.48 * s, 0.42 * s), (-0.48 * s, 0.42 * s)]   # top edge, then a scalloped hem left to right
@@ -292,7 +305,7 @@ def _glyph_store(s):
 
 def icon(kind, radius=0.55, color="#262C36", ring="#3A4352", glyph="#EEF1F5", accent="#9DB0C8", depth=-0.3,
          theme=DEFAULT):
-    """A round map badge with a white glyph: kind 'home' or 'store'.
+    """A round map badge with a white glyph: kind 'home', 'store' or 'mailbox' (red flag by default).
     color: badge, ring: its rim, glyph: the drawing, accent: the store's awning (default glyph)."""
     pieces = [(circle(radius + 0.05), ring), (circle(radius), color)]
     s = radius * 1.05
@@ -302,9 +315,28 @@ def icon(kind, radius=0.55, color="#262C36", ring="#3A4352", glyph="#EEF1F5", ac
     elif kind == "store":
         body, awning, door = _glyph_store(s)
         pieces += [(body, glyph), (awning, accent or glyph), (door, color)]
+    elif kind == "mailbox":
+        post, box, slot, pole, banner = _glyph_mailbox(s)
+        flag = accent if accent != "#9DB0C8" else "#EF476F"          # a red flag unless told otherwise
+        pieces += [(post, glyph), (box, glyph), (slot, color), (pole, flag), (banner, flag)]
     else:
-        raise ValueError(f"unknown icon {kind!r}: 'home' or 'store'")
+        raise ValueError(f"unknown icon {kind!r}: 'home', 'store' or 'mailbox'")
     return Shape(pieces, depth=depth, name=kind.capitalize(), theme=theme)
+
+
+def person(size=0.62, color="#EEF1F5", shadow=0.3, depth=-0.32, theme=DEFAULT):
+    """A small 2D person (a pictogram), standing with its feet at its position: for walks on a map or
+    a grid. size: its height. Walk(p, path, bob=0.03) moves it with a little step."""
+    h = size
+    head = circle(0.11 * h, cy=0.86 * h)
+    body = rounded_rect(0.3 * h, 0.4 * h, 0.12 * h, cy=0.52 * h)
+    legs = [rounded_rect(0.11 * h, 0.36 * h, 0.05 * h, cx=-0.075 * h, cy=0.18 * h),
+            rounded_rect(0.11 * h, 0.36 * h, 0.05 * h, cx=0.075 * h, cy=0.18 * h)]
+    arms = [rounded_rect(0.08 * h, 0.34 * h, 0.04 * h, cx=-0.2 * h, cy=0.52 * h),
+            rounded_rect(0.08 * h, 0.34 * h, 0.04 * h, cx=0.2 * h, cy=0.52 * h)]
+    foot = [(x * 1.0, z * 0.32) for x, z in circle(0.26 * h)]  # a soft shadow under the feet
+    pieces = [(foot, "#000000", shadow)] + [(p, color) for p in legs + arms + [body, head]]
+    return Shape(pieces, depth=depth, name="Person", theme=theme)
 
 
 class Pin(Shape):

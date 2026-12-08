@@ -27,13 +27,13 @@ if bpy is not None:
     from .surface import Surface  # noqa: F401
     from .regions import Area, Riemann, Polygon  # noqa: F401
     from .shapes import Dot, DashedLine, Group  # noqa: F401
-    from .lines import Line, Arrow, Arc, Circle, Angle, Vector  # noqa: F401
+    from .lines import Line, Arrow, Arc, Circle, Angle, Vector, Path, LiveArrow, smooth  # noqa: F401
     from .marks import Box, Underline, Note  # noqa: F401
     from .counter import Number, Coords  # noqa: F401
     from .graphics import (Shape, RoundedRect, Wedge, Card, Pin, Pulse, PopIn, Drop, Reshape, Gauge, GaugeTo,  # noqa: F401
-                           Compass, icon, car, rounded_rect, circle, flat_material)
+                           Compass, icon, car, person, rounded_rect, circle, flat_material)
     from .linear import Plane, ApplyMatrix, MatrixTex  # noqa: F401
     from .animations import (Animation, Create, FadeIn, FadeOut, FadeTo, MoveCamera, OrbitCamera,  # noqa: F401
                              Write, LightUp, Transform, Refine, Indicate,
-                             Count, MoveTo, Tug, HeadToTail)
+                             Count, MoveTo, Tug, Walk, Track, HeadToTail)
     from .scene import Scene, Camera  # noqa: F401

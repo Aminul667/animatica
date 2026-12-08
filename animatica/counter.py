@@ -146,16 +146,32 @@ class Coords(Mob):
         c = Coords(3, 5, decimals=1, height=0.4)                 # (3.0, 5.0)
         self.play(*c.count(0, 2), duration=3)                    # counts to (0.0, 2.0)
     digits: places before the point to leave room for; signed: leave room for a minus sign too.
+    column: a column vector [x y] (x above y) instead of "(x, y)".
     The brackets and comma never move."""
 
-    def __init__(self, x=0.0, y=0.0, decimals=1, height=0.4, color=None, digits=1, signed=False, theme=DEFAULT):
+    def __init__(self, x=0.0, y=0.0, decimals=1, height=0.4, color=None, digits=1, signed=False, column=False,
+                 theme=DEFAULT):
         from .tex import Tex
         super().__init__("Coords")
         sample = ("-" if signed else "") + "0" * digits + ("." + "0" * decimals if decimals else "")
-        self.frame = Tex(r"(\phantom{" + sample + r"},\phantom{" + sample + "})", height=height, color=color,
-                         theme=theme)
-        probe = Tex("(0)", height=height, theme=theme)            # where digits sit against the brackets
-        lift = (probe.glyphs[1].location.y - probe.glyphs[0].location.y) * probe.root.scale[0]
+        self.x = Number(x, decimals, height, color, align="center", theme=theme)
+        self.y = Number(y, decimals, height, color, align="center", theme=theme)
+        w = sum(self.x._width(c) for c in sample) * self.x.root.scale[0]
+        if column:
+            ph = r"\phantom{" + sample + "}"
+            self.frame = Tex(r"\begin{bmatrix}" + ph + r"\\" + ph + r"\end{bmatrix}", height=height,
+                             color=color, theme=theme)
+            probe = Tex(r"\begin{bmatrix}0\\0\end{bmatrix}", height=height, theme=theme)
+            gs = sorted(probe.glyphs, key=lambda g: g.location.x)
+            mid = sorted(gs[1:-1], key=lambda g: -g.location.y)          # the two zeros, top first
+            ps = probe.root.scale[0]
+            rows = [(g.location.y - gs[0].location.y) * ps for g in mid]
+        else:
+            self.frame = Tex(r"(\phantom{" + sample + r"},\phantom{" + sample + "})", height=height,
+                             color=color, theme=theme)
+            probe = Tex("(0)", height=height, theme=theme)                # where digits sit against brackets
+            ps = probe.root.scale[0]
+            rows = [(probe.glyphs[1].location.y - probe.glyphs[0].location.y) * ps]
         for g in probe.glyphs:
             data = g.data
             bpy.data.objects.remove(g, do_unlink=True)
@@ -163,17 +179,21 @@ class Coords(Mob):
         bpy.data.objects.remove(probe.root, do_unlink=True)
         self.adopt(self.frame)
         s = self.frame.root.scale[0]
-        left, comma, right = self.frame.glyphs
+        fg = sorted(self.frame.glyphs, key=lambda g: g.location.x)
+        left, right = fg[0], fg[-1]
 
         def edge(g, side):
             return (g.location.x + side * g.dimensions.x / 2) * s
 
-        self.x = Number(x, decimals, height, color, align="center", theme=theme)
-        self.y = Number(y, decimals, height, color, align="center", theme=theme)
-        w = sum(self.x._width(c) for c in sample) * self.x.root.scale[0]
-        z = left.location.y * s + lift
-        self.x.root.location = (edge(left, 1) + w / 2 + 0.02 * height, -0.002, z)
-        self.y.root.location = (edge(right, -1) - w / 2 - 0.02 * height, -0.002, z)
+        if column:
+            cx = (edge(left, 1) + edge(right, -1)) / 2
+            base = left.location.y * s
+            self.x.root.location = (cx, -0.002, base + rows[0])
+            self.y.root.location = (cx, -0.002, base + rows[1])
+        else:
+            z = left.location.y * s + rows[0]
+            self.x.root.location = (edge(left, 1) + w / 2 + 0.02 * height, -0.002, z)
+            self.y.root.location = (edge(right, -1) - w / 2 - 0.02 * height, -0.002, z)
         self.adopt(self.x)
         self.adopt(self.y)
         self.width, self.height = self.frame.width, self.frame.height

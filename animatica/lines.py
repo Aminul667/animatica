@@ -386,3 +386,87 @@ class Components(Mob):
             t._fade(draw, 0.0)
             t._fade(max(draw + 1, f1), 1.0, ease=ease)
         self._alpha = 1.0
+
+
+# ------------------------------------------------------------------ paths and arrows that follow
+def smooth(points, per=16):
+    """A smooth curve through points (Catmull-Rom): per samples between each pair."""
+    P = [V(p) for p in points]
+    if len(P) < 3:
+        return P
+    ext = [P[0] * 2 - P[1]] + P + [P[-1] * 2 - P[-2]]
+    out = []
+    for i in range(1, len(ext) - 2):
+        p0, p1, p2, p3 = ext[i - 1], ext[i], ext[i + 1], ext[i + 2]
+        for k in range(per):
+            t = k / per
+            t2, t3 = t * t, t * t * t
+            out.append(0.5 * (2 * p1 + (p2 - p0) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t2
+                              + (3 * p1 - p0 - 3 * p2 + p3) * t3))
+    out.append(P[-1])
+    return out
+
+
+class Path(Stroke):
+    """A smooth route through points (a winding path, a trail). Create draws it from its start;
+    Walk(mob, path) moves something along it and draws it in step.
+        trail = Path([(0, -0.02, 0), (1, -0.02, 2), (3, -0.02, 1)], color="#8FA0B4", stroke=0.03, glow=1.0)"""
+
+    def __init__(self, points, color=None, stroke=None, smoothness=16, theme=DEFAULT, parent=None, name="Path",
+                 glow=None):
+        super().__init__(name, color or theme.text, stroke or theme.stroke, theme, parent, glow)
+        self._build(smooth(points, smoothness) if smoothness else [V(p) for p in points])
+        lengths = [0.0]
+        for a, b in zip(self.points, self.points[1:]):
+            lengths.append(lengths[-1] + (b - a).length)
+        self.lengths = lengths
+
+    @property
+    def length(self):
+        return self.lengths[-1]
+
+    def at(self, fraction):
+        """The point that far along the path, by length (0 = start, 1 = end)."""
+        s = max(0.0, min(1.0, fraction)) * self.length
+        for i in range(1, len(self.lengths)):
+            if self.lengths[i] >= s or i == len(self.lengths) - 1:
+                seg = self.lengths[i] - self.lengths[i - 1]
+                t = 0.0 if seg < 1e-9 else (s - self.lengths[i - 1]) / seg
+                return self.points[i - 1].lerp(self.points[i], min(1.0, t))
+        return self.points[-1].copy()
+
+
+class LiveArrow(Arrow):
+    """An arrow whose start and end can move freely every frame (e.g. from a fixed place to someone
+    walking about): Track(arrow, a, b) keys it. It shrinks its tip when short and vanishes at zero length.
+        d = LiveArrow(color="#2BD4EE")
+        self.play(Track(d, mailbox, walker), Walk(walker, path), duration=6)"""
+
+    def __init__(self, color=None, stroke=None, theme=DEFAULT, parent=None, glow=None):
+        self.L0 = 4.0
+        super().__init__((0, 0, 0), (self.L0, 0, 0), color=color, stroke=stroke, theme=theme, parent=parent,
+                         glow=glow)
+        self.tl = self.tip_end["length"]
+        self.back = self.tl * 0.85
+        self._angle = None
+
+    def set(self, frame, a, b):
+        """Key the arrow to run from a to b at frame."""
+        a, b = V(a), V(b)
+        d = b - a
+        d.y = 0.0
+        L = d.length
+        ang = math.atan2(d.z, d.x) if L > 1e-6 else (self._angle or 0.0)
+        if self._angle is not None:                       # no spin when the angle wraps round
+            while ang - self._angle > math.pi:
+                ang -= 2 * math.pi
+            while ang - self._angle < -math.pi:
+                ang += 2 * math.pi
+        self._angle = ang
+        k = min(1.0, L / (self.tl / 0.35))                  # short arrows get short tips
+        key(self.root, "location", frame, a, "linear")
+        key(self.root, "rotation_euler", frame, (0, -ang, 0), "linear")
+        shaft = max(L - self.back * k, 1e-4)
+        key(self.obj, "scale", frame, (shaft / (self.L0 - self.back), 1, 1), "linear")
+        key(self.tip_end, "location", frame, (L - self.tl * k, 0, 0), "linear")
+        key(self.tip_end, "scale", frame, (max(k, 1e-3),) * 3, "linear")
