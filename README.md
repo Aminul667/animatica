@@ -119,6 +119,21 @@ In between, points move straight from the old image to the new one ((1-t)A + tB)
 thickness (shape keys), and arrow tips and labels ride on the tips (labels stay on their side).
 3x3 matrices work on `ThreeDAxes` vectors and dots (see `examples/space_3d.py`).
 
+Flat graphics for story and explainer scenes (maps, diagrams): no glow, rounded corners, depth layers.
+
+```python
+home = icon("home").move_to((-4, -0.3, -3.5))           # round badge + glyph: "home", "store"
+self.play(PopIn(home), duration=0.6)                    # grows a little past full size, then settles
+pin = Pin(color="red").move_to((4, -0.35, 3.1))         # its point is at its position
+self.play(Drop(pin), duration=0.65)                     # falls in and bounces
+self.play(Create(Pulse((4, -0.28, 2.5), 0.65)))         # rings spread out once and fade
+card = Card("Distance", "5 km").move_to((-1, -0.4, 1))  # title + value, sized to the text
+auto = car(); auto.rotate(-37, "Y")                     # top-down car with soft headlights
+arrow = Arrow(a, b, color="#2BD4EE", glow=1.0).add_halo()  # soft glow = a wider see-through copy
+Wedge(home_point, 2.75, 0, 37, "gold", opacity=0.16)    # the filled inside of an angle
+```
+Shapes stack by depth (y): smaller is nearer the camera. `examples/vector_map.py` is a full scene.
+
 Numbers that change, and number lines:
 
 ```python
@@ -155,6 +170,7 @@ animatica my_video.py MyVideo          preview, 540p24 (default)
 animatica my_video.py MyVideo -ql      480p15   (-qm 720p30, -qh 1080p60, -qk 2160p60)
 animatica my_video.py MyVideo -s       last frame as a PNG
 animatica my_video.py MyVideo --at 2,4 stills at 2 s and 4 s
+animatica my_video.py MyVideo -qh --fps 24   1080p at 24 fps (any quality, another frame rate)
 animatica my_video.py MyVideo -p       open the result when done
 animatica my_video.py -a               every scene in the file
 animatica my_video.py MyVideo --blend  only build the .blend
@@ -179,7 +195,8 @@ In Blender's **Scripting** tab, end the script with `MyVideo().build()` to rebui
 
 The default `Theme()` is the house look, **Jewel with glow**: white axes and text on near-black
 (`#060607`), lines that glow softly with a halo, a faint white grid, darkened corners and a glossy
-floor under 3D axes. Curves, points and vectors take gem tones in this order (red is never next
+floor under 3D axes. **Glow is only for graphs** (axes, curves, vectors, figures on axes): bloom
+starts above brightness 1, and text and flat graphics sit exactly at their colour, so they never glow. Curves, points and vectors take gem tones in this order (red is never next
 to green, so colour-blind viewers can tell neighbouring curves apart):
 
 | order | colour | name in Tex / `DEFAULT[...]` |
@@ -217,6 +234,7 @@ DEFAULT.update(highlight="pink")
 | `surface.py` | `Surface`: `ax.surface(f)` |
 | `plot.py` | `Graph`: `ax.plot(f)`, `ax.plot_parametric(f)` |
 | `tex.py` | `Tex`: LaTeX via latex + dvisvgm; `eq.part("x^2")` picks a term |
+| `graphics.py` | flat pieces: `Shape`, `RoundedRect`, `Card`, `icon`, `Pin`, `car`, `Pulse`, `Wedge`; `PopIn`, `Drop` |
 | `linear.py` | `Plane` (`ax.plane()`), `ApplyMatrix`, `MatrixTex`: linear maps of the plane |
 | `counter.py` | `Number`: a value that `Count` runs to a new value |
 | `marks.py` | `Box`, `Underline`, `Note` (arrow + text) pointing at a term |

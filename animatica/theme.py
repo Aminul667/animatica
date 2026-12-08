@@ -67,14 +67,14 @@ class Theme:
     number_color: str = "#FFFFFF" # None = same as the axis colour
     # brightness of each kind of line, used by look="glow" (1 = exactly the colour, more = glows)
     axis_glow: float = 3.0
-    text_glow: float = 1.15
+    text_glow: float = 1.0        # text never glows (1 = exactly its colour; bloom starts above 1)
     grid_glow: float = 0.22
     grid_minor_glow: float = 0.08
     plot_glow: float = 2.4        # graphs (ax.plot)
     plot_stroke: float = 1.5      # graph line radius, times stroke
     surface_glow: float = 0.9     # surface skin (ax.surface); its silhouette glows brighter
     # after-effects (compositor), 0 = off
-    bloom: float = 0.9            # glow around everything brighter than white (GLOW: 0.9)
+    bloom: float = 0.9            # glow around graph lines only: everything brighter than 1 (GLOW: 0.9)
     vignette: float = 0.55        # brightness left in the corners (1 = no vignette; GLOW: 0.55)
     floor: bool = True            # dark glossy floor under ThreeDAxes (reflections)
 

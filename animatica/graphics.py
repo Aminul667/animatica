@@ -1,0 +1,291 @@
+"""Flat graphic pieces for story and explainer scenes (maps, diagrams): filled shapes with rounded
+corners, cards with a title and a value, simple icons, a map pin, pulse rings, a wedge.
+
+Everything lies in the screen plane (XZ, seen from -Y), in flat colours (no glow: glow is for graphs).
+Shapes stack by depth: give each mob a layer (depth=, smaller = nearer the camera), e.g.
+    map 0, roads -0.01, strokes -0.05, icons -0.3, cards -0.4, text in front of its card.
+
+    home = icon("home").move_to((-4, -0.3, -3.5))
+    self.play(PopIn(home), duration=0.6)                   # overshoots a little, then settles
+    card = Card("Distance", "5 km").move_to((-1, -0.4, 1))
+    self.play(PopIn(card))
+    pin = Pin().move_to((4, -0.35, 3.1))
+    self.play(Drop(pin), duration=0.6)                     # falls in and bounces
+    self.play(Create(Pulse((4, -0.34, 2.5), 0.6)), duration=1.2)
+"""
+import math
+
+import bpy
+from mathutils import Vector
+
+from .animations import Animation
+from .keys import key, value_at
+from .materials import make, alpha_socket
+from .mob import Mob
+from .theme import DEFAULT
+
+
+# ------------------------------------------------------------------ outlines (2D points)
+def rounded_rect(w, h, r=0.15, n=6, cx=0.0, cy=0.0):
+    """Corner points of a w x h rectangle with rounded corners (radius r), centred on (cx, cy)."""
+    r = min(r, w / 2, h / 2)
+    pts = []
+    for (x, y, a0) in ((w / 2 - r, h / 2 - r, 0), (-w / 2 + r, h / 2 - r, 90),
+                       (-w / 2 + r, -h / 2 + r, 180), (w / 2 - r, -h / 2 + r, 270)):
+        for k in range(n + 1):
+            a = math.radians(a0 + 90 * k / n)
+            pts.append((cx + x + r * math.cos(a), cy + y + r * math.sin(a)))
+    return pts
+
+
+def circle(r, n=48, cx=0.0, cy=0.0):
+    return [(cx + r * math.cos(2 * math.pi * k / n), cy + r * math.sin(2 * math.pi * k / n)) for k in range(n)]
+
+
+def _hex_or_name(c, theme):
+    if c == "highlight":
+        return theme.highlight_color
+    return theme.named.get(c, c) if isinstance(c, str) else c
+
+
+def flat_material(name, color, opacity=1.0, theme=DEFAULT):
+    """Unlit colour exactly as given (no glow), blended so it can be see-through and fade."""
+    m = make(name, _hex_or_name(color, theme), look="flat", alpha=opacity)
+    if hasattr(m, "surface_render_method"):
+        m.surface_render_method = "BLENDED"
+    m["opacity"] = opacity
+    return m
+
+
+# ------------------------------------------------------------------ shapes
+class Shape(Mob):
+    """Flat filled pieces stacked in order (later pieces in front). Each piece is
+    (points, colour[, opacity]) for a polygon, or ("ring", r_in, r_out, colour[, opacity]).
+    depth: the layer of the whole shape (see the module notes)."""
+
+    def __init__(self, pieces, depth=0.0, name="Shape", theme=DEFAULT):
+        super().__init__(name)
+        self.theme = theme
+        self.root.location.y = depth
+        self.pieces = []
+        for i, piece in enumerate(pieces):
+            if piece[0] == "ring":
+                _, r0, r1, color, *rest = piece
+                verts, faces = _ring(r0, r1)
+            else:
+                pts, color, *rest = piece
+                verts = [(x, 0.0, z) for x, z in pts]
+                faces = [list(range(len(pts)))]
+            opacity = rest[0] if rest else 1.0
+            me = bpy.data.meshes.new(name)
+            me.from_pydata(verts, [], faces)
+            ob = bpy.data.objects.new(name, me)
+            bpy.context.scene.collection.objects.link(ob)
+            ob.location.y = -0.002 * i                       # each piece just in front of the last
+            self._add(ob, flat_material(f"{name}.{i}", color, opacity, theme))
+            self.pieces.append(ob)
+
+    def _fade(self, frame, value, mats=None, ease="smooth"):
+        """Fades keep each piece's own opacity (value 1 = as built)."""
+        for m in mats or self.mats:
+            key(alpha_socket(m), "default_value", frame, value * m.get("opacity", 1.0), ease)
+        if mats is None:
+            self._alpha = value
+
+    def alpha_now(self):
+        return 1.0 if self._alpha is None else self._alpha
+
+
+def _ring(r0, r1, n=64):
+    verts, faces = [], []
+    for k in range(n):
+        a = 2 * math.pi * k / n
+        verts += [(r0 * math.cos(a), 0.0, r0 * math.sin(a)), (r1 * math.cos(a), 0.0, r1 * math.sin(a))]
+    for k in range(n):
+        a, b = 2 * k, 2 * ((k + 1) % n)
+        faces.append([a, b, b + 1, a + 1])
+    return verts, faces
+
+
+def RoundedRect(w, h, color, r=0.15, opacity=1.0, depth=0.0, theme=DEFAULT):
+    return Shape([(rounded_rect(w, h, r), color, opacity)], depth=depth, name="Rect", theme=theme)
+
+
+def Wedge(centre, radius, start, angle, color, opacity=0.2, depth=-0.05, theme=DEFAULT):
+    """A filled slice of a circle around centre, from angle start (degrees, 0 = right,
+    counterclockwise) through angle degrees, e.g. the inside of an angle mark."""
+    n = max(6, int(abs(angle) / 2))
+    pts = [(0.0, 0.0)] + [(radius * math.cos(math.radians(start + angle * k / n)),
+                           radius * math.sin(math.radians(start + angle * k / n))) for k in range(n + 1)]
+    s = Shape([(pts, color, opacity)], depth=depth, name="Wedge", theme=theme)
+    s.root.location.x, s.root.location.z = centre[0], centre[-1]
+    return s
+
+
+# ------------------------------------------------------------------ cards
+class Card(Shape):
+    """A rounded card with a small title above a larger value, e.g. Card("Distance", "5 km").
+    Both are text (use \\(...\\) for maths). The card sizes itself to the text."""
+
+    def __init__(self, title, value, title_size=0.34, value_size=0.62, pad=0.32, color=None, border=None,
+                 title_color=None, value_color=None, depth=-0.4, theme=DEFAULT):
+        from .tex import Tex
+        t = Tex(title, height=title_size, color=title_color or theme.named.get("muted", "#9AA3B2"),
+                theme=theme, math=False)
+        v = Tex(value, height=value_size, color=value_color or theme.text, theme=theme, math=False)
+        gap = title_size * 0.35
+        w = max(t.width, v.width) + 2 * pad
+        h = t.height + v.height + gap + 2 * pad
+        r = min(0.22, h * 0.25)
+        b = 0.035
+        super().__init__([(rounded_rect(w + 2 * b, h + 2 * b, r + b), border or "#2E3542"),
+                          (rounded_rect(w, h, r), color or "#1A1F27")], depth=depth, name="Card", theme=theme)
+        top = h / 2 - pad
+        t.root.location = (-w / 2 + pad + t.width / 2, -0.01, top - t.height / 2)
+        v.root.location = (-w / 2 + pad + v.width / 2, -0.01, top - t.height - gap - v.height / 2)
+        self.title, self.value = t, v
+        self.adopt(t)
+        self.adopt(v)
+        self.width, self.height = w, h
+
+
+# ------------------------------------------------------------------ icons
+def _glyph_home(s):
+    house = [(-0.42 * s, -0.40 * s), (0.42 * s, -0.40 * s), (0.42 * s, 0.10 * s), (0.0, 0.46 * s),
+             (-0.42 * s, 0.10 * s)]
+    door = [(-0.11 * s, -0.40 * s), (0.11 * s, -0.40 * s), (0.11 * s, -0.06 * s), (-0.11 * s, -0.06 * s)]
+    return house, door
+
+
+def _glyph_store(s):
+    body = [(-0.40 * s, -0.42 * s), (0.40 * s, -0.42 * s), (0.40 * s, 0.06 * s), (-0.40 * s, 0.06 * s)]
+    awning = [(0.48 * s, 0.42 * s), (-0.48 * s, 0.42 * s)]   # top edge, then a scalloped hem left to right
+    bumps = 3
+    for k in range(bumps):
+        x0 = -0.48 * s + 0.96 * s * k / bumps
+        x1 = -0.48 * s + 0.96 * s * (k + 1) / bumps
+        cx, rr = (x0 + x1) / 2, (x1 - x0) / 2
+        for j in range(9):
+            a = math.pi + math.pi * j / 8                     # lower half circle: a bump hanging down
+            awning.append((cx + rr * math.cos(a), 0.16 * s + rr * math.sin(a)))
+    door = [(-0.12 * s, -0.42 * s), (0.12 * s, -0.42 * s), (0.12 * s, -0.08 * s), (-0.12 * s, -0.08 * s)]
+    return body, awning, door
+
+
+def icon(kind, radius=0.55, color="#262C36", ring="#3A4352", glyph="#EEF1F5", accent="#9DB0C8", depth=-0.3,
+         theme=DEFAULT):
+    """A round map badge with a white glyph: kind 'home' or 'store'.
+    color: badge, ring: its rim, glyph: the drawing, accent: the store's awning (default glyph)."""
+    pieces = [(circle(radius + 0.05), ring), (circle(radius), color)]
+    s = radius * 1.05
+    if kind == "home":
+        house, door = _glyph_home(s)
+        pieces += [(house, glyph), (door, color)]
+    elif kind == "store":
+        body, awning, door = _glyph_store(s)
+        pieces += [(body, glyph), (awning, accent or glyph), (door, color)]
+    else:
+        raise ValueError(f"unknown icon {kind!r}: 'home' or 'store'")
+    return Shape(pieces, depth=depth, name=kind.capitalize(), theme=theme)
+
+
+class Pin(Shape):
+    """A map pin whose point is at its position (move_to the spot it marks)."""
+
+    def __init__(self, size=0.9, color="red", dot="#FFFFFF", depth=-0.35, theme=DEFAULT):
+        R, h = 0.32 * size, 0.78 * size              # head radius, tip-to-centre height
+        g = math.acos(R / h)
+        a0, a1 = -math.pi / 2 + g, 3 * math.pi / 2 - g
+        outline = [(0.0, 0.0)] + [(R * math.cos(a0 + (a1 - a0) * k / 40), h + R * math.sin(a0 + (a1 - a0) * k / 40))
+                                  for k in range(41)]
+        super().__init__([(outline, color), (circle(R * 0.42, cy=h), dot)], depth=depth, name="Pin", theme=theme)
+
+
+def car(length=0.95, width=0.5, color="#F2F4F7", glass="#2A313D", beam="#FFE08A", depth=-0.32,
+        theme=DEFAULT):
+    """A car seen from above, facing +x (rotate it to the road), with soft headlight beams."""
+    L, W = length, width
+    beams = []
+    for side in (1, -1):
+        y = side * W * 0.3
+        for reach, spread, op in ((0.9, 0.30, 0.07), (0.65, 0.20, 0.09), (0.4, 0.12, 0.12)):   # soft: fades out
+            beams.append(([(L / 2 - 0.02, y), (L / 2 + reach, y + side * spread), (L / 2 + reach, y - side * spread * 0.35)],
+                          beam, op))
+    pieces = beams + [
+        (rounded_rect(L, W, 0.15), color),
+        ([(L * 0.12, W * 0.36), (L * 0.30, W * 0.30), (L * 0.30, -W * 0.30), (L * 0.12, -W * 0.36)], glass),
+        ([(-L * 0.38, W * 0.32), (-L * 0.26, W * 0.34), (-L * 0.26, -W * 0.34), (-L * 0.38, -W * 0.32)], glass),
+    ]
+    return Shape(pieces, depth=depth, name="Car", theme=theme)
+
+
+# ------------------------------------------------------------------ animations
+class PopIn(Animation):
+    """Appear by growing from nothing, a little past full size, then settling (and fading in)."""
+
+    def __init__(self, mob, overshoot=1.12, **kw):
+        super().__init__(mob, **kw)
+        self.overshoot = overshoot
+
+    def apply(self, scene, f0, f1):
+        m = self.mob
+        full = value_at(m.root, "scale", f0)
+        peak = f0 + max(1, round((f1 - f0) * 0.6))
+        m._visible(f0, True)
+        m._fade(f0, 0.0)
+        m._fade(f0 + max(1, round((f1 - f0) * 0.35)), 1.0)
+        key(m.root, "scale", f0, full * 0.001, "smooth")
+        key(m.root, "scale", peak, full * self.overshoot, "smooth")
+        key(m.root, "scale", f1, full, "smooth")
+        m.root.scale = full
+
+
+class Drop(Animation):
+    """Fall into place from above and bounce once (a map pin landing)."""
+
+    def __init__(self, mob, height=1.4, bounce=0.18, **kw):
+        super().__init__(mob, **kw)
+        self.height, self.bounce = height, bounce
+
+    def apply(self, scene, f0, f1):
+        m = self.mob
+        home = value_at(m.root, "location", f0)
+        up = Vector((0, 0, 1))
+        span = f1 - f0
+        land = f0 + max(1, round(span * 0.55))
+        top = land + max(1, round(span * 0.2))
+        m._visible(f0, True)
+        m._fade(f0, 0.0)
+        m._fade(f0 + max(1, round(span * 0.2)), 1.0)
+        key(m.root, "location", f0, home + up * self.height, "smooth")
+        key(m.root, "location", land, home, "linear")        # falling: no slowing before it lands
+        key(m.root, "location", top, home + up * self.bounce, "smooth")
+        key(m.root, "location", f1, home, "smooth")
+        m.root.location = home
+
+
+class Pulse(Shape):
+    """Soft rings that spread out from a point once and fade (Create plays it)."""
+
+    def __init__(self, centre, radius=0.6, color="red", rings=2, width=0.06, opacity=0.6, spread=2.6,
+                 theme=DEFAULT):
+        super().__init__([("ring", radius - width / 2, radius + width / 2, color, opacity) for _ in range(rings)],
+                         depth=centre[1], name="Pulse", theme=theme)
+        self.root.location = Vector(centre)
+        self.spread = spread
+        for ob in self.pieces:
+            ob["home_scale"] = 1.0
+
+    def create(self, f0, f1, ease):
+        n = len(self.pieces)
+        lag = round((f1 - f0) * 0.25)
+        for i, (ob, m) in enumerate(zip(self.pieces, self.mats)):
+            s, e = f0 + i * lag, f1 - (n - 1 - i) * lag
+            self._visible(s, True, [ob])
+            key(ob, "scale", s, (1, 1, 1), "linear")
+            key(ob, "scale", e, (self.spread,) * 3, "smooth")
+            a = alpha_socket(m)
+            key(a, "default_value", s, m["opacity"], "linear")
+            key(a, "default_value", e, 0.0, "smooth")
+            self._visible(e + 1, False, [ob])
+        self._alpha = 0.0

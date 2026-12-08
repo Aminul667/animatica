@@ -16,7 +16,7 @@ from mathutils import Vector as V
 
 from .geometry import cone
 from .keys import key
-from .materials import make
+from .materials import make, alpha_socket
 from .mob import Mob
 from .theme import DEFAULT
 
@@ -39,17 +39,18 @@ def _rotate(v, axis, a):
 class Stroke(Mob):
     """A traced curve (one POLY spline) with optional cone tips. The base of the shapes here."""
 
-    def __init__(self, name, color, stroke, theme, parent=None):
+    def __init__(self, name, color, stroke, theme, parent=None, glow=None):
         super().__init__(name)
         if parent is not None:
             self.root.parent = parent
         self.theme = theme
         self.color = color
         self.stroke = stroke
-        self.mat = make(name, color, look=theme.look, glow=theme.plot_glow)
+        self.mat = make(name, color, look=theme.look, glow=theme.plot_glow if glow is None else glow)
         self.curve = None
         self.tip_start = self.tip_end = None
         self.label = None
+        self.halo = None                 # (curve, start tip, end tip, material, opacity)
 
     def _build(self, pts):
         cu = bpy.data.curves.new(self.name, "CURVE")
@@ -73,15 +74,53 @@ class Stroke(Mob):
         o["length"] = length
         return o
 
+    def add_halo(self, width=3.0, opacity=0.22):
+        """A soft glow made of a wider, see-through copy of the stroke (and its tips), drawn behind
+        it and animated with it. width: times the stroke's thickness. Returns the stroke."""
+        from .graphics import flat_material
+        mat = flat_material(self.name + "Halo", self.color, opacity, self.theme)
+        ob = self.obj.copy()
+        ob.animation_data_clear()                    # a copy would share (and change) the original's keys
+        ob.data = self.obj.data.copy()
+        ob.data.bevel_depth = self.stroke * width
+        bpy.context.scene.collection.objects.link(ob)
+        self._add(ob, mat)
+        tips = []
+        for tip in (self.tip_start, self.tip_end):
+            if tip is None:
+                tips.append(None)
+                continue
+            t = tip.copy()
+            t.animation_data_clear()
+            t.data = tip.data.copy()
+            for v in t.data.vertices:                # fatter, and reaching a little past the point
+                v.co.x *= 1.35
+                v.co.y *= 1.35
+                v.co.z *= 1.12
+            bpy.context.scene.collection.objects.link(t)
+            tips.append(self._add(t, mat))
+        self.halo = (ob.data, tips[0], tips[1], mat, opacity)
+        return self
+
+    def _fade(self, frame, value, mats=None, ease="smooth"):
+        super()._fade(frame, value, mats, ease)
+        if mats is None and self.halo is not None:     # the halo keeps its own see-through-ness
+            key(alpha_socket(self.halo[3]), "default_value", frame, value * self.halo[4], ease)
+
     def create(self, f0, f1, ease):
         """Draws from its start; tips arrive as the stroke reaches them; a label fades in last."""
         grow = f0 + max(2, round((f1 - f0) * (0.8 if self.label else 1.0)))
-        self._visible(f0, True, [self.obj])
-        key(self.curve, "bevel_factor_end", f0, 0.0, ease)
-        key(self.curve, "bevel_factor_end", grow, 1.0, ease)
-        for tip, on in ((self.tip_start, f0), (self.tip_end, max(f0 + 1, grow - 3))):
+        curves = [self.curve] + ([self.halo[0]] if self.halo else [])
+        starts = [self.tip_start] + ([self.halo[1]] if self.halo else [])
+        ends = [self.tip_end] + ([self.halo[2]] if self.halo else [])
+        self._visible(f0, True, [o for o in self.parts if o.type == "CURVE"])
+        for cu in curves:
+            key(cu, "bevel_factor_end", f0, 0.0, ease)
+            key(cu, "bevel_factor_end", grow, 1.0, ease)
+        tips = [(t, f0) for t in starts] + [(t, max(f0 + 1, grow - 3)) for t in ends]
+        for tip, on in tips:
             if tip is not None:
-                done = on + 3 if tip is self.tip_start else grow
+                done = on + 3 if tip in starts else grow
                 self._visible(on, True, [tip])
                 key(tip, "scale", on, (0.001,) * 3, "linear")
                 key(tip, "scale", done, (1, 1, 1), ease)
@@ -100,9 +139,9 @@ class Line(Stroke):
     label: LaTeX beside the middle (direction 'u', 'd', 'l', 'r', 'ur'...)."""
 
     def __init__(self, a, b, color=None, stroke=None, tips=None, bend=0.0, label=None, direction="u",
-                 label_size=None, normal=None, theme=DEFAULT, parent=None, name="Line", camera=None):
+                 label_size=None, normal=None, theme=DEFAULT, parent=None, name="Line", camera=None, glow=None):
         stroke = stroke or theme.stroke * theme.plot_stroke
-        super().__init__(name, color or theme.text, stroke, theme, parent)
+        super().__init__(name, color or theme.text, stroke, theme, parent, glow)
         self.ends = (a, b)
         pa, pb = _point(a), _point(b)
         n = V(normal).normalized() if normal is not None else SCREEN
@@ -164,9 +203,9 @@ class Arrow(Line):
 
     def __init__(self, start, end, color=None, stroke=None, tips="end", bend=0.0, label=None,
                  direction="ur", label_size=None, theme=DEFAULT, parent=None, camera=None, flat=True,
-                 normal=None):
+                 normal=None, glow=None):
         super().__init__(start, end, color=color or theme.color(1), stroke=stroke, tips=tips, bend=bend,
-                         normal=normal, theme=theme, parent=parent, name="Arrow")
+                         normal=normal, theme=theme, parent=parent, name="Arrow", glow=glow)
         if label:                                     # labels sit at the tip, as before
             from .shapes import _label
             size = label_size or theme.label_size * 0.8
@@ -179,9 +218,9 @@ class Arc(Stroke):
     start (degrees, 0 = right) through angle degrees. tips: as for Line (an arc-shaped arrow)."""
 
     def __init__(self, centre=(0, 0, 0), radius=1.0, start=0.0, angle=90.0, color=None, stroke=None,
-                 tips=None, normal=None, theme=DEFAULT, parent=None, name="Arc"):
+                 tips=None, normal=None, theme=DEFAULT, parent=None, name="Arc", glow=None):
         stroke = stroke or theme.stroke * theme.plot_stroke
-        super().__init__(name, color or theme.text, stroke, theme, parent)
+        super().__init__(name, color or theme.text, stroke, theme, parent, glow)
         c = _point(centre)
         n = V(normal).normalized() if normal is not None else SCREEN
         right = V((1, 0, 0)) if abs(n.x) < 0.9 else V((0, 1, 0))

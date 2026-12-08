@@ -10,9 +10,12 @@ QUALITIES = {
 }
 
 # set by the runner before a scene is built
-current = {"quality": "p"}
+current = {"quality": "p", "fps": None}
 
 
 def preset(q=None):
     res, fps, eevee, cycles, name = QUALITIES[q or current["quality"]]
+    if current.get("fps") and q is None:            # --fps overrides the preset's frame rate
+        fps = current["fps"]
+        name = f"{res[1]}p{fps}"
     return {"resolution": res, "fps": fps, "eevee": eevee, "cycles": cycles, "name": name}

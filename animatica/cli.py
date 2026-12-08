@@ -59,6 +59,7 @@ def main(argv=None):
     p.add_argument("-q", "--quality", choices=list("lpmhk"), default="p",
                    help="l=480p15  p=540p24 (default)  m=720p30  h=1080p60  k=2160p60")
     p.add_argument("-s", "--last-frame", action="store_true", help="render only the last frame as a PNG")
+    p.add_argument("--fps", type=int, help="frame rate instead of the quality's, e.g. -qh --fps 24 = 1080p24")
     p.add_argument("--at", help="render stills at these times in seconds, e.g. 1.5,4")
     p.add_argument("-p", "--open", action="store_true", help="open the result when done")
     p.add_argument("-a", "--all", action="store_true", help="render every scene in the file")
@@ -95,6 +96,7 @@ def main(argv=None):
         "scenes": args.scenes,
         "all": args.all,
         "quality": args.quality,
+        "fps": args.fps,
         "last_frame": args.last_frame,
         "at": [float(t) for t in args.at.split(",")] if args.at else [],
         "blend_only": args.blend,

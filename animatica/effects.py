@@ -21,7 +21,7 @@ def compositor(bscene, bloom=0.9, vignette=0.55):
     if bloom:
         g = N("CompositorNodeGlare")
         g.inputs["Type"].default_value = "Bloom"
-        for k, v in (("Threshold", 0.85), ("Strength", float(bloom)), ("Size", 0.7), ("Quality", "High")):
+        for k, v in (("Threshold", 1.0), ("Strength", float(bloom)), ("Size", 0.7), ("Quality", "High")):
             try:
                 g.inputs[k].default_value = v
             except (TypeError, KeyError, ValueError):

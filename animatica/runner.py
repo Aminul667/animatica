@@ -17,6 +17,7 @@ from animatica import config, report  # noqa: E402
 from animatica.scene import Scene  # noqa: E402
 
 config.current["quality"] = opts["quality"]
+config.current["fps"] = opts.get("fps")
 
 spec = importlib.util.spec_from_file_location("animatica_user_script", script)
 module = importlib.util.module_from_spec(spec)
