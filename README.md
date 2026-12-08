@@ -31,7 +31,7 @@ Points, vectors and guide lines (2D and 3D; colours continue the palette after t
 ```python
 p = ax.dot(3, 2, label=r"P(3,\,2)")          # pops in; direction="ur"/"u"/"r"/... places the label
 g = ax.guides(3, 2)                           # dashed lines to the axes (3D: via the floor)
-v = ax.vector(1, 3, label=r"ec v")          # arrow from the origin (start= for another tail)
+v = ax.vector(1, 3, label=r"\vec v")          # arrow from the origin (start= for another tail)
 self.play(Create(p), Create(g), Create(v))
 ```
 
