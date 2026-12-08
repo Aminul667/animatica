@@ -30,6 +30,7 @@ if bpy is not None:
     from .lines import Line, Arrow, Arc, Circle, Angle, Vector  # noqa: F401
     from .marks import Box, Underline, Note  # noqa: F401
     from .counter import Number  # noqa: F401
+    from .linear import Plane, ApplyMatrix  # noqa: F401
     from .animations import (Animation, Create, FadeIn, FadeOut, MoveCamera, OrbitCamera,  # noqa: F401
                              Write, LightUp, Transform, Refine, Indicate,
                              Count, MoveTo, HeadToTail)

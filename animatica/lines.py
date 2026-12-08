@@ -69,7 +69,9 @@ class Stroke(Mob):
         self.points = [V(p) for p in pts]
 
     def _tip(self, at, direction, length):
-        return self._add(cone(self.name + "Tip", at, direction, self.stroke * 3.2, length), self.mat)
+        o = self._add(cone(self.name + "Tip", at, direction, self.stroke * 3.2, length), self.mat)
+        o["length"] = length
+        return o
 
     def create(self, f0, f1, ease):
         """Draws from its start; tips arrive as the stroke reaches them; a label fades in last."""
@@ -249,7 +251,7 @@ class Angle(Stroke):
 
 
 class Vector(Arrow):
-    """An arrow standing for a vector, from start (default the origin) to end.
+    r"""An arrow standing for a vector, from start (default the origin) to end.
         u = Vector((3, 0, 1), label=r"\vec u")      # or, on axes: ax.vector(3, 1)
         self.play(Create(u.components(labels=("u_x", "u_y"))))
         self.play(HeadToTail(v, u))                     # v slides so it starts at u's tip

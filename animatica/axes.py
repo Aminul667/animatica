@@ -239,17 +239,26 @@ class Axes(Mob):
         from .shapes import Dot
         big = self.theme.text_3d if self.dims == 3 else 1.0
         lbig = self.theme.label_3d if self.dims == 3 else 1.0
-        return Dot(self._front(self.c2l(x, y, z)), radius=(radius or 0.06) * big, color=color or self.next_color(),
-                   label=label, direction=direction, label_size=label_size or self.theme.label_size * 0.8 * lbig,
-                   **self._extras())
+        d = Dot(self._front(self.c2l(x, y, z)), radius=(radius or 0.06) * big, color=color or self.next_color(),
+                label=label, direction=direction, label_size=label_size or self.theme.label_size * 0.8 * lbig,
+                **self._extras())
+        d.axes = self                     # so ApplyMatrix knows its coordinates
+        return d
 
     def vector(self, x, y, z=0, start=(0, 0, 0), label=None, color=None, direction="ur", label_size=None):
         """An arrow from start (default the origin) to (x, y[, z]). Play Create(v) to grow it."""
         from .lines import Vector
         lbig = self.theme.label_3d if self.dims == 3 else 1.0
-        return Vector(self._front(self.c2l(x, y, z)), start=self._front(self.c2l(*start)), color=color or self.next_color(),
+        v = Vector(self._front(self.c2l(x, y, z)), start=self._front(self.c2l(*start)), color=color or self.next_color(),
                      label=label, direction=direction,
                      label_size=label_size or self.theme.label_size * 0.8 * lbig, **self._extras())
+        v.axes = self
+        return v
+
+    def plane(self, step=1.0, extent=1.0, color=None, axis_color=None):
+        """Grid lines that ApplyMatrix can move (2D axes). See linear.py."""
+        from .linear import Plane
+        return Plane(self, step=step, extent=extent, color=color, axis_color=axis_color, theme=self.theme)
 
     def guides(self, x, y, z=0, color=None):
         """Dashed lines from the point to the axes (2D: down to x and across to y;

@@ -104,6 +104,17 @@ self.play(HeadToTail(v, u))                            # v slides to start at u'
 self.play(Create(u.plus(v, label=r"\vec u + \vec v")))  # the sum, in the highlight colour
 ```
 
+Linear maps: a plane of grid lines that a matrix moves, with vectors, dots and graphs carried along.
+
+```python
+ax = Axes(x_range=(-6, 6, 1), y_range=(-4, 4, 1), x_length=12, y_length=8, grid=True, tips=False)
+plane = ax.plane()                                  # blue lines reaching past the axes (extent=, step=)
+i = ax.vector(1, 0, color=DEFAULT["red"], label=r"\hat\imath")
+self.play(ApplyMatrix([[1, 1], [0, 1]], plane, i, p), duration=2.5)   # matrices stack: B @ A
+```
+In between, points move straight from the old image to the new one ((1-t)A + tB); lines keep their
+thickness (shape keys), and arrow tips and labels ride on the tips (labels stay on their side).
+
 Numbers that change, and number lines:
 
 ```python
@@ -202,6 +213,7 @@ DEFAULT.update(highlight="pink")
 | `surface.py` | `Surface`: `ax.surface(f)` |
 | `plot.py` | `Graph`: `ax.plot(f)`, `ax.plot_parametric(f)` |
 | `tex.py` | `Tex`: LaTeX via latex + dvisvgm; `eq.part("x^2")` picks a term |
+| `linear.py` | `Plane` (`ax.plane()`), `ApplyMatrix`: linear maps of the plane |
 | `counter.py` | `Number`: a value that `Count` runs to a new value |
 | `marks.py` | `Box`, `Underline`, `Note` (arrow + text) pointing at a term |
 | `animations.py` | `Create`, `FadeIn`, `FadeOut`, `Write`, `LightUp`, `Transform`, `Refine`, `Indicate`, `Count`, `MoveTo`, `HeadToTail`, `MoveCamera`, `OrbitCamera` |
