@@ -264,6 +264,71 @@ class Drop(Animation):
         m.root.location = home
 
 
+class Reshape(Animation):
+    """Stretch and move a flat mob until it fills a rectangle of the screen, optionally changing
+    colour on the way: a map street becoming a grid line, a bar becoming a divider...
+
+        self.play(Reshape(street, centre=(2, 0), size=(0.012, 9), color="#FFFFFF", glow=0.22))
+
+    centre: (x, z) on screen; size: (width, height) in world units. The mob keeps its depth and
+    its turn (a strip turned 90 degrees fills the rectangle lengthwise). color / glow: the colour
+    and brightness to end at (glow 1 = exactly the colour; a grid line's is theme.grid_glow)."""
+
+    def __init__(self, mob, centre, size, color=None, glow=None, **kw):
+        super().__init__(mob, **kw)
+        self.centre, self.size = centre, size
+        self.color, self.glow = color, glow
+
+    def _box(self):
+        """The mob's outline box in its root's own (unscaled) frame: centre and size in x and z."""
+        xs, zs = [], []
+        for ob in self.mob.parts:
+            if getattr(ob, "type", None) != "MESH":
+                continue
+            m = ob.matrix_parent_inverse @ ob.matrix_basis      # relative to the root
+            for v in ob.data.vertices:
+                p = m @ v.co
+                xs.append(p.x)
+                zs.append(p.z)
+        return Vector(((min(xs) + max(xs)) / 2, 0, (min(zs) + max(zs)) / 2)), max(xs) - min(xs), max(zs) - min(zs)
+
+    def apply(self, scene, f0, f1):
+        from .theme import rgba
+        m = self.mob
+        loc = value_at(m.root, "location", f0)
+        scale = value_at(m.root, "scale", f0)
+        rot = m.root.rotation_euler.to_matrix()
+        c, bw, bh = self._box()
+        a = m.root.rotation_euler.y                  # flat graphics turn about the view axis
+        w, h = self.size
+        cw, sw = abs(math.cos(a)), abs(math.sin(a))
+        lw, lh = cw * w + sw * h, sw * w + cw * h    # the rectangle measured along the mob's own axes
+        new_scale = Vector((lw / max(bw, 1e-9), scale.y, lh / max(bh, 1e-9)))
+        off = rot @ Vector((c.x * new_scale.x, 0, c.z * new_scale.z))
+        new_loc = Vector((self.centre[0] - off.x, loc.y, self.centre[1] - off.z))
+        key(m.root, "location", f0, loc, self.ease)
+        key(m.root, "location", f1, new_loc, self.ease)
+        key(m.root, "scale", f0, scale, self.ease)
+        key(m.root, "scale", f1, new_scale, self.ease)
+        m.root.location, m.root.scale = new_loc, new_scale
+        # the end colour times its brightness, so the change runs one way (never brighter on the way)
+        if self.color is None and self.glow is None:
+            return
+        g = 1.0 if self.glow is None else self.glow
+        base = rgba(self.color) if self.color is not None else None
+        for mat in m.mats:
+            b = mat.node_tree.nodes["Principled BSDF"]
+            ek = "Emission Color" if "Emission Color" in b.inputs else "Emission"
+            col, s = b.inputs[ek], b.inputs["Emission Strength"]
+            c0 = tuple(col.default_value)
+            c1 = base if base is not None else c0
+            dim = min(g, 1.0)
+            key(col, "default_value", f0, c0, self.ease)
+            key(col, "default_value", f1, (c1[0] * dim, c1[1] * dim, c1[2] * dim, c1[3]), self.ease)
+            key(s, "default_value", f0, s.default_value, self.ease)
+            key(s, "default_value", f1, s.default_value * max(g, 1.0), self.ease)
+
+
 class Pulse(Shape):
     """Soft rings that spread out from a point once and fade (Create plays it)."""
 

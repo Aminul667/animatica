@@ -131,8 +131,9 @@ card = Card("Distance", "5 km").move_to((-1, -0.4, 1))  # title + value, sized t
 auto = car(); auto.rotate(-37, "Y")                     # top-down car with soft headlights
 arrow = Arrow(a, b, color="#2BD4EE", glow=1.0).add_halo()  # soft glow = a wider see-through copy
 Wedge(home_point, 2.75, 0, 37, "gold", opacity=0.16)    # the filled inside of an angle
+Reshape(street, centre=(3, 0), size=(0.012, 9), color="#FFFFFF", glow=0.22)  # stretch/move/recolour into a rectangle
 ```
-Shapes stack by depth (y): smaller is nearer the camera. `examples/graphics_demo.py` shows them together; the full map scene lives in the Linear Algebra project.
+Shapes stack by depth (y): smaller is nearer the camera. `examples/graphics_demo.py` shows them together, `examples/map_to_grid.py` turns map streets into a grid; the full map scene lives in the Linear Algebra project.
 
 Numbers that change, and number lines:
 
@@ -234,7 +235,7 @@ DEFAULT.update(highlight="pink")
 | `surface.py` | `Surface`: `ax.surface(f)` |
 | `plot.py` | `Graph`: `ax.plot(f)`, `ax.plot_parametric(f)` |
 | `tex.py` | `Tex`: LaTeX via latex + dvisvgm; `eq.part("x^2")` picks a term |
-| `graphics.py` | flat pieces: `Shape`, `RoundedRect`, `Card`, `icon`, `Pin`, `car`, `Pulse`, `Wedge`; `PopIn`, `Drop` |
+| `graphics.py` | flat pieces: `Shape`, `RoundedRect`, `Card`, `icon`, `Pin`, `car`, `Pulse`, `Wedge`; `PopIn`, `Drop`, `Reshape` |
 | `linear.py` | `Plane` (`ax.plane()`), `ApplyMatrix`, `MatrixTex`: linear maps of the plane |
 | `counter.py` | `Number`: a value that `Count` runs to a new value |
 | `marks.py` | `Box`, `Underline`, `Note` (arrow + text) pointing at a term |
