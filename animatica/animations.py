@@ -238,6 +238,25 @@ class MoveTo(Animation):
         key(r, "location", f1, local, self.ease)
 
 
+class HeadToTail(Animation):
+    """Slide vector v so it starts where vector onto ends (adding vectors head to tail).
+        self.play(HeadToTail(v, u), duration=1.2)
+    Both should share a parent (e.g. both from ax.vector)."""
+
+    def __init__(self, v, onto, **kw):
+        super().__init__(v, **kw)
+        self.onto = onto
+
+    def apply(self, scene, f0, f1):
+        v = self.mob
+        offset = self.onto.end - v.start
+        r = v.root
+        here = value_at(r, "location", f0)
+        key(r, "location", f0, here, self.ease)
+        key(r, "location", f1, here + offset, self.ease)
+        v.start, v.end = v.start + offset, v.end + offset
+
+
 class Write(Animation):
     """Handwriting: a glowing pen traces each symbol's outline, then the symbol fills in while the
     bright outline fades away. Symbols follow each other left to right, overlapping.

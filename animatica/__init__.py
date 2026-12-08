@@ -27,10 +27,10 @@ if bpy is not None:
     from .surface import Surface  # noqa: F401
     from .regions import Area, Riemann, Polygon  # noqa: F401
     from .shapes import Dot, DashedLine, Group  # noqa: F401
-    from .lines import Line, Arrow, Arc, Circle, Angle  # noqa: F401
+    from .lines import Line, Arrow, Arc, Circle, Angle, Vector  # noqa: F401
     from .marks import Box, Underline, Note  # noqa: F401
     from .counter import Number  # noqa: F401
     from .animations import (Animation, Create, FadeIn, FadeOut, MoveCamera, OrbitCamera,  # noqa: F401
                              Write, LightUp, Transform, Refine, Indicate,
-                             Count, MoveTo)
+                             Count, MoveTo, HeadToTail)
     from .scene import Scene, Camera  # noqa: F401

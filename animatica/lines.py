@@ -12,7 +12,7 @@ Shapes lie in the screen plane (XZ, facing -Y) unless normal= says otherwise.
 import math
 
 import bpy
-from mathutils import Vector
+from mathutils import Vector as V
 
 from .geometry import cone
 from .keys import key
@@ -20,7 +20,7 @@ from .materials import make
 from .mob import Mob
 from .theme import DEFAULT
 
-SCREEN = Vector((0, -1, 0))          # toward the default camera
+SCREEN = V((0, -1, 0))          # toward the default camera
 
 
 def _point(p):
@@ -28,7 +28,7 @@ def _point(p):
     if hasattr(p, "root") and hasattr(p, "ball"):
         from .scene import _world
         return _world(p.root).to_translation()
-    return Vector(p)
+    return V(p)
 
 
 def _rotate(v, axis, a):
@@ -66,7 +66,7 @@ class Stroke(Mob):
         bpy.context.scene.collection.objects.link(self.obj)
         self._add(self.obj, self.mat)
         self.curve = cu
-        self.points = [Vector(p) for p in pts]
+        self.points = [V(p) for p in pts]
 
     def _tip(self, at, direction, length):
         return self._add(cone(self.name + "Tip", at, direction, self.stroke * 3.2, length), self.mat)
@@ -103,7 +103,7 @@ class Line(Stroke):
         super().__init__(name, color or theme.text, stroke, theme, parent)
         self.ends = (a, b)
         pa, pb = _point(a), _point(b)
-        n = Vector(normal).normalized() if normal is not None else SCREEN
+        n = V(normal).normalized() if normal is not None else SCREEN
         chord = pb - pa
         L = chord.length
         arc = L if abs(bend) < 1e-6 else L * math.radians(abs(bend)) / (2 * math.sin(math.radians(abs(bend)) / 2))
@@ -181,10 +181,10 @@ class Arc(Stroke):
         stroke = stroke or theme.stroke * theme.plot_stroke
         super().__init__(name, color or theme.text, stroke, theme, parent)
         c = _point(centre)
-        n = Vector(normal).normalized() if normal is not None else SCREEN
-        right = Vector((1, 0, 0)) if abs(n.x) < 0.9 else Vector((0, 1, 0))
+        n = V(normal).normalized() if normal is not None else SCREEN
+        right = V((1, 0, 0)) if abs(n.x) < 0.9 else V((0, 1, 0))
         right = (right - n * right.dot(n)).normalized()
-        up = Vector((0, 0, 1)) if normal is None else n.cross(right)     # screen plane: up is +Z
+        up = V((0, 0, 1)) if normal is None else n.cross(right)     # screen plane: up is +Z
         tl = min(stroke * 14, radius * math.radians(abs(angle)) * 0.35)
         back = tl * 0.85 / radius
         a0 = math.radians(start) + (back if tips in ("start", "both") else 0.0)
@@ -246,3 +246,86 @@ class Angle(Stroke):
             t.root.location = pb + bis * (reach + 0.12 + max(t.width, t.height) / 2)
             self.adopt(t)
             self.label = t
+
+
+class Vector(Arrow):
+    """An arrow standing for a vector, from start (default the origin) to end.
+        u = Vector((3, 0, 1), label=r"\vec u")      # or, on axes: ax.vector(3, 1)
+        self.play(Create(u.components(labels=("u_x", "u_y"))))
+        self.play(HeadToTail(v, u))                     # v slides so it starts at u's tip
+        self.play(Create(u.plus(v, label=r"\vec u + \vec v")))
+    start / end are kept up to date (relative to the parent) as the vector is moved."""
+
+    def __init__(self, end, start=(0, 0, 0), color=None, stroke=None, label=None, direction="ur",
+                 label_size=None, theme=DEFAULT, parent=None, camera=None, flat=True):
+        super().__init__(start, end, color=color, stroke=stroke, label=label, direction=direction,
+                         label_size=label_size, theme=theme, parent=parent, camera=camera, flat=flat)
+        self.start, self.end = V(start), V(end)
+        self.parent, self.camera, self.flat = parent, camera, flat
+
+    def components(self, labels=None, color=None, arrows=True, label_size=None, directions=None):
+        """The parts along each axis, from the start: along x first, then y (then z in 3D).
+        Component arrows, or arrows=False for dashed lines. labels: one LaTeX per part (or None);
+        the x label sits toward the vector (clear of axis numbers), the others away from it;
+        directions: your own, one per part ('u', 'd', 'l', 'r'...)."""
+        s, e = self.start, self.end
+        corners = [s, V((e.x, s.y, s.z)), V((e.x, e.y, s.z)), e]
+        parts, texts = [], []
+        color = color or self.color
+        k = 0
+        for a, b in zip(corners, corners[1:]):
+            if (b - a).length < 1e-6:
+                continue
+            if arrows:
+                m = Arrow(a, b, color=color, stroke=self.stroke * 0.8, theme=self.theme, parent=self.parent)
+            else:
+                from .shapes import DashedLine
+                m = DashedLine(a, b, color=color, theme=self.theme, parent=self.parent, glow=self.theme.plot_glow * 0.7)
+            parts.append(m)
+            text = labels[k] if labels and k < len(labels) else None
+            k += 1
+            if text:
+                along = max(range(3), key=lambda i: abs((b - a)[i]))
+                up = e.z >= s.z if abs(e.z - s.z) > 1e-6 else e.y >= s.y
+                if directions and k - 1 < len(directions):
+                    d = directions[k - 1]
+                elif along == 0:
+                    d = "u" if up else "d"                 # toward the vector
+                else:
+                    d = "r" if e.x >= s.x else "l"         # away from the vector
+                texts.append((text, (a + b) / 2, d))
+        return Components(parts, texts, color, self.theme, self.parent, label_size, self.camera, self.flat)
+
+    def plus(self, other, color=None, label=None, direction="ur", label_size=None):
+        """The sum of this vector and other, drawn from this one's start."""
+        end = self.start + (self.end - self.start) + (other.end - other.start)
+        return Vector(end, start=self.start, color=color or self.theme.highlight_color, label=label,
+                      direction=direction, label_size=label_size, theme=self.theme, parent=self.parent,
+                      camera=self.camera, flat=self.flat)
+
+
+class Components(Mob):
+    """The parts of a vector (Vector.components): drawn one after another, labels last."""
+
+    def __init__(self, parts, texts, color, theme, parent, label_size, camera, flat):
+        super().__init__("Components")
+        if parent is not None:
+            self.root.parent = parent
+        self.parts = []
+        self.lines = parts
+        for m in parts:
+            self.adopt(m)
+        from .shapes import _label
+        size = label_size or theme.label_size * 0.7
+        self.labels = [_label(self, t, at, 0.1, d, color, theme, size, camera, flat) for t, at, d in texts]
+
+    def create(self, f0, f1, ease):
+        n = len(self.lines)
+        draw = f0 + max(n, round((f1 - f0) * (0.75 if self.labels else 1.0)))
+        for i, m in enumerate(self.lines):
+            m.create(f0 + round((draw - f0) * i / n), f0 + round((draw - f0) * (i + 1) / n), ease)
+        for t in self.labels:
+            t._visible(draw, True)
+            t._fade(draw, 0.0)
+            t._fade(max(draw + 1, f1), 1.0, ease=ease)
+        self._alpha = 1.0

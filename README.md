@@ -94,6 +94,16 @@ self.play(MoveTo(C, (-1.2, 0, 1.9)))              # the lines ending on C follow
 ```
 Only plain straight lines follow moving dots; arrows, bent lines and angle marks keep their shape.
 
+Vectors (`ax.vector` gives one too; `Vector(end, start=...)` works without axes):
+
+```python
+u = ax.vector(4, 1, label=r"\vec u")
+v = ax.vector(1, 3, label=r"\vec v", direction="r")
+self.play(Create(u.components(labels=("4", "1"))))     # component arrows along x, then y (arrows=False: dashed)
+self.play(HeadToTail(v, u))                            # v slides to start at u's tip
+self.play(Create(u.plus(v, label=r"\vec u + \vec v")))  # the sum, in the highlight colour
+```
+
 Numbers that change, and number lines:
 
 ```python
@@ -187,14 +197,14 @@ DEFAULT.update(highlight="pink")
 | `scene.py` | `Scene` (timeline in seconds, `play`, `wait`, `at=`, `background=`, `mark`, `build`), `Camera` (`flat`, `orbit`, `frame`) |
 | `axes.py` | `Axes` (2D), `ThreeDAxes`, `NumberLine`, `Grid`, `c2p()` coordinate -> world position; per-axis `colors` |
 | `shapes.py` | `Dot`, `DashedLine`, `Group` (also usable without axes) |
-| `lines.py` | `Line`, `Arrow` (tips, bend), `Arc`, `Circle`, `Angle`: strokes that draw themselves |
+| `lines.py` | `Line`, `Arrow` (tips, bend), `Vector` (components, plus), `Arc`, `Circle`, `Angle`: strokes that draw themselves |
 | `regions.py` | `Area`, `Riemann`, `Polygon` (filled shapes with outlines; `Refine` splits rectangles) |
 | `surface.py` | `Surface`: `ax.surface(f)` |
 | `plot.py` | `Graph`: `ax.plot(f)`, `ax.plot_parametric(f)` |
 | `tex.py` | `Tex`: LaTeX via latex + dvisvgm; `eq.part("x^2")` picks a term |
 | `counter.py` | `Number`: a value that `Count` runs to a new value |
 | `marks.py` | `Box`, `Underline`, `Note` (arrow + text) pointing at a term |
-| `animations.py` | `Create`, `FadeIn`, `FadeOut`, `Write`, `LightUp`, `Transform`, `Refine`, `Indicate`, `Count`, `MoveTo`, `MoveCamera`, `OrbitCamera` |
+| `animations.py` | `Create`, `FadeIn`, `FadeOut`, `Write`, `LightUp`, `Transform`, `Refine`, `Indicate`, `Count`, `MoveTo`, `HeadToTail`, `MoveCamera`, `OrbitCamera` |
 | `declutter.py` | moves overlapping 3D text out of the way along the camera's path |
 | `theme.py` | colours, line width, look (`DEFAULT`, the `GLOW` preset): the visual identity |
 | `effects.py` | bloom + vignette (compositor), glossy floor; applied by `Scene.build()` |

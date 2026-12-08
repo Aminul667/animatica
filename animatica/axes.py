@@ -245,9 +245,9 @@ class Axes(Mob):
 
     def vector(self, x, y, z=0, start=(0, 0, 0), label=None, color=None, direction="ur", label_size=None):
         """An arrow from start (default the origin) to (x, y[, z]). Play Create(v) to grow it."""
-        from .lines import Arrow
+        from .lines import Vector
         lbig = self.theme.label_3d if self.dims == 3 else 1.0
-        return Arrow(self._front(self.c2l(*start)), self._front(self.c2l(x, y, z)), color=color or self.next_color(),
+        return Vector(self._front(self.c2l(x, y, z)), start=self._front(self.c2l(*start)), color=color or self.next_color(),
                      label=label, direction=direction,
                      label_size=label_size or self.theme.label_size * 0.8 * lbig, **self._extras())
 
