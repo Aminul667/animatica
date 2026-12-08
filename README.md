@@ -79,6 +79,7 @@ self.play(Create(Underline(eq.part("x^2"))))                 # a line draws unde
 self.play(Create(Note(eq.part("x^2"), "the height of each strip", direction="d")))   # arrow, then note
 self.play(Indicate(eq.part("?")))                            # swells and flashes, then settles
 self.play(FadeTo(v, 0.2)); self.play(FadeTo(v, 1))          # dim something, bring it back (examples/fade_to.py)
+self.play(Tug(point, toward=(0.3, 0, 0.2)))                 # pulled, springs back: anchored (examples/free_vector.py)
 ```
 
 Lines, arrows, arcs and angles: each draws itself as one stroke (`Create`).
@@ -241,7 +242,7 @@ DEFAULT.update(font="sans", graph_font="libertine")   # Fira Sans text, Libertin
 | `linear.py` | `Plane` (`ax.plane()`), `ApplyMatrix`, `MatrixTex`: linear maps of the plane |
 | `counter.py` | `Number`: a value that `Count` runs to a new value |
 | `marks.py` | `Box`, `Underline`, `Note` (arrow + text) pointing at a term |
-| `animations.py` | `Create`, `FadeIn`, `FadeOut`, `FadeTo`, `Write`, `LightUp`, `Transform`, `Refine`, `Indicate`, `Count`, `MoveTo`, `HeadToTail`, `MoveCamera`, `OrbitCamera` |
+| `animations.py` | `Create`, `FadeIn`, `FadeOut`, `FadeTo`, `Write`, `LightUp`, `Transform`, `Refine`, `Indicate`, `Count`, `MoveTo`, `Tug`, `HeadToTail`, `MoveCamera`, `OrbitCamera` |
 | `declutter.py` | moves overlapping 3D text out of the way along the camera's path |
 | `theme.py` | colours, line width, look (`DEFAULT`, the `GLOW` preset): the visual identity |
 | `effects.py` | bloom + vignette (compositor), glossy floor; applied by `Scene.build()` |

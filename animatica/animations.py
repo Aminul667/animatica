@@ -256,6 +256,31 @@ class MoveTo(Animation):
         key(r, "location", f1, local, self.ease)
 
 
+class Tug(Animation):
+    """Pull at a mob that is fixed in place: it strains toward `toward` a little, springs back,
+    wobbles and settles where it was (a point anchored to its coordinates).
+        self.play(Tug(point, toward=(0.3, 0, 0.2)), duration=1.2)
+    toward: the pull, in world units (default: a little up and right); pulls: how many times."""
+
+    def __init__(self, mob, toward=(0.25, 0, 0.15), pulls=2, **kw):
+        super().__init__(mob, **kw)
+        self.toward = Vector(toward)
+        self.pulls = pulls
+
+    def apply(self, scene, f0, f1):
+        r = self.mob.root
+        home = value_at(r, "location", f0)
+        key(r, "location", f0, home, "smooth")
+        span = (f1 - f0) / self.pulls
+        for i in range(self.pulls):
+            s = f0 + span * i
+            give = 1.0 / (i + 1)                              # each pull gives a little less
+            key(r, "location", round(s + span * 0.4), home + self.toward * give, "smooth")
+            key(r, "location", round(s + span * 0.7), home - self.toward * (0.15 * give), "smooth")
+            key(r, "location", round(s + span), home, "smooth")
+        r.location = home
+
+
 class HeadToTail(Animation):
     """Slide vector v so it starts where vector onto ends (adding vectors head to tail).
         self.play(HeadToTail(v, u), duration=1.2)
