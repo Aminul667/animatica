@@ -3,11 +3,14 @@ from dataclasses import dataclass, field
 
 
 def rgba(c, a=1.0):
-    """'#RRGGBB' or (r, g, b[, a]) in sRGB -> linear RGBA for Blender."""
+    """'#RRGGBB', a theme colour name ('red', 'gold', 'highlight'...) or (r, g, b[, a]) in sRGB
+    -> linear RGBA for Blender."""
     if isinstance(c, (tuple, list)):
         r, g, b = c[:3]
         a = c[3] if len(c) > 3 else a
     else:
+        if not c.startswith("#"):                 # a name: the shared theme's colour
+            c = DEFAULT.highlight_color if c == "highlight" else DEFAULT.named.get(c, c)
         h = c.lstrip("#")
         r, g, b = (int(h[i:i + 2], 16) / 255 for i in (0, 2, 4))
 

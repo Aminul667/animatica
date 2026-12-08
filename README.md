@@ -132,7 +132,7 @@ auto = car(); auto.rotate(-37, "Y")                     # top-down car with soft
 arrow = Arrow(a, b, color="#2BD4EE", glow=1.0).add_halo()  # soft glow = a wider see-through copy
 Wedge(home_point, 2.75, 0, 37, "gold", opacity=0.16)    # the filled inside of an angle
 ```
-Shapes stack by depth (y): smaller is nearer the camera. `examples/vector_map.py` is a full scene.
+Shapes stack by depth (y): smaller is nearer the camera. `examples/graphics_demo.py` shows them together; the full map scene lives in the Linear Algebra project.
 
 Numbers that change, and number lines:
 

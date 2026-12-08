@@ -50,7 +50,7 @@ class Stroke(Mob):
         self.curve = None
         self.tip_start = self.tip_end = None
         self.label = None
-        self.halo = None                 # (curve, start tip, end tip, material, opacity)
+        self.halos = []                  # [(curve, start tip, end tip, material, opacity)] (add_halo)
 
     def _build(self, pts):
         cu = bpy.data.curves.new(self.name, "CURVE")
@@ -74,45 +74,56 @@ class Stroke(Mob):
         o["length"] = length
         return o
 
-    def add_halo(self, width=3.0, opacity=0.22):
-        """A soft glow made of a wider, see-through copy of the stroke (and its tips), drawn behind
-        it and animated with it. width: times the stroke's thickness. Returns the stroke."""
+    def add_halo(self, width=3.0, opacity=0.22, layers=5):
+        """A soft glow made of wider, see-through copies of the stroke (and its tips), animated with
+        it. layers copies grow out to width (times the stroke's thickness), each fainter, so the glow
+        fades out softly instead of ending in a hard edge. opacity: the total at the centre.
+        Returns the stroke."""
         from .graphics import flat_material
-        mat = flat_material(self.name + "Halo", self.color, opacity, self.theme)
-        ob = self.obj.copy()
-        ob.animation_data_clear()                    # a copy would share (and change) the original's keys
-        ob.data = self.obj.data.copy()
-        ob.data.bevel_depth = self.stroke * width
-        bpy.context.scene.collection.objects.link(ob)
-        self._add(ob, mat)
-        tips = []
-        for tip in (self.tip_start, self.tip_end):
-            if tip is None:
-                tips.append(None)
-                continue
-            t = tip.copy()
-            t.animation_data_clear()
-            t.data = tip.data.copy()
-            for v in t.data.vertices:                # fatter, and reaching a little past the point
-                v.co.x *= 1.35
-                v.co.y *= 1.35
-                v.co.z *= 1.12
-            bpy.context.scene.collection.objects.link(t)
-            tips.append(self._add(t, mat))
-        self.halo = (ob.data, tips[0], tips[1], mat, opacity)
+        self.halos = []
+        for k in range(1, layers + 1):
+            f = k / layers                                   # 1/layers ... 1
+            w = 1 + (width - 1) * f
+            op = opacity / layers * (1.25 - 0.5 * f)         # the outer layers are fainter
+            mat = flat_material(f"{self.name}Halo{k}", self.color, op, self.theme)
+            mat.use_backface_culling = True       # one surface per layer, not two
+            ob = self.obj.copy()
+            ob.animation_data_clear()                # a copy would share (and change) the original's keys
+            ob.data = self.obj.data.copy()
+            ob.data.bevel_depth = self.stroke * w
+            bpy.context.scene.collection.objects.link(ob)
+            self._add(ob, mat)
+            tips = []
+            grow_tip = 1 + 0.45 * f                  # fatter, and reaching a little past the point
+            for tip in (self.tip_start, self.tip_end):
+                if tip is None:
+                    tips.append(None)
+                    continue
+                t = tip.copy()
+                t.animation_data_clear()
+                t.data = tip.data.copy()
+                for v in t.data.vertices:
+                    v.co.x *= grow_tip
+                    v.co.y *= grow_tip
+                    v.co.z *= 1 + 0.15 * f
+                bpy.context.scene.collection.objects.link(t)
+                tips.append(self._add(t, mat))
+            self.halos.append((ob.data, tips[0], tips[1], mat, op))
         return self
 
     def _fade(self, frame, value, mats=None, ease="smooth"):
         super()._fade(frame, value, mats, ease)
-        if mats is None and self.halo is not None:     # the halo keeps its own see-through-ness
-            key(alpha_socket(self.halo[3]), "default_value", frame, value * self.halo[4], ease)
+        if mats is None:                                 # each halo layer keeps its own see-through-ness
+            for _, _, _, m, op in getattr(self, "halos", []):
+                key(alpha_socket(m), "default_value", frame, value * op, ease)
 
     def create(self, f0, f1, ease):
         """Draws from its start; tips arrive as the stroke reaches them; a label fades in last."""
         grow = f0 + max(2, round((f1 - f0) * (0.8 if self.label else 1.0)))
-        curves = [self.curve] + ([self.halo[0]] if self.halo else [])
-        starts = [self.tip_start] + ([self.halo[1]] if self.halo else [])
-        ends = [self.tip_end] + ([self.halo[2]] if self.halo else [])
+        halos = getattr(self, "halos", [])
+        curves = [self.curve] + [h[0] for h in halos]
+        starts = [self.tip_start] + [h[1] for h in halos]
+        ends = [self.tip_end] + [h[2] for h in halos]
         self._visible(f0, True, [o for o in self.parts if o.type == "CURVE"])
         for cu in curves:
             key(cu, "bevel_factor_end", f0, 0.0, ease)
