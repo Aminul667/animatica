@@ -57,6 +57,24 @@ class FadeOut(Animation):
             m.root.location = start
 
 
+class FadeTo(Animation):
+    """Fade a visible mob to an opacity and keep it there (0.25 = dimmed, 1 = back to full), to
+    draw the eye away from it and back without removing it.
+        self.play(FadeTo(v, 0.25))     ...     self.play(FadeTo(v, 1))"""
+
+    def __init__(self, mob, opacity, **kw):
+        super().__init__(mob, **kw)
+        self.value = opacity
+
+    def apply(self, scene, f0, f1):
+        m = self.mob
+        for mat in m.mats:                       # smooth see-through, not grainy (dithered) half-alpha
+            if hasattr(mat, "surface_render_method"):
+                mat.surface_render_method = "BLENDED"
+        m._fade(f0, m.alpha_now())
+        m._fade(f1, self.value, ease=self.ease)
+
+
 class Refine(Animation):
     """Split Riemann rectangles a into b (e.g. n = 2 -> 4): b appears exactly where a was, then
     every top settles to its own height. Afterwards b is the one on screen.

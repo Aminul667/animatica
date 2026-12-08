@@ -33,7 +33,7 @@ if bpy is not None:
     from .graphics import (Shape, RoundedRect, Wedge, Card, Pin, Pulse, PopIn, Drop, Reshape,  # noqa: F401
                            icon, car, rounded_rect, circle, flat_material)
     from .linear import Plane, ApplyMatrix, MatrixTex  # noqa: F401
-    from .animations import (Animation, Create, FadeIn, FadeOut, MoveCamera, OrbitCamera,  # noqa: F401
+    from .animations import (Animation, Create, FadeIn, FadeOut, FadeTo, MoveCamera, OrbitCamera,  # noqa: F401
                              Write, LightUp, Transform, Refine, Indicate,
                              Count, MoveTo, HeadToTail)
     from .scene import Scene, Camera  # noqa: F401
