@@ -159,6 +159,114 @@ class Card(Shape):
         self._alpha = value
 
 
+# ------------------------------------------------------------------ dials
+def _bar(a, r0, r1, w):
+    """A thin bar along the ray at angle a (degrees), from radius r0 to r1, w wide."""
+    c, s = math.cos(math.radians(a)), math.sin(math.radians(a))
+    px, pz = -s * w / 2, c * w / 2
+    return [(c * r0 + px, s * r0 + pz), (c * r1 + px, s * r1 + pz), (c * r1 - px, s * r1 - pz),
+            (c * r0 - px, s * r0 - pz)]
+
+
+class Gauge(Shape):
+    """A speedometer-style dial: ticks and numbers around an arc, a needle, and a digital readout.
+
+        g = Gauge(max=120, unit="km/h").move_to((-4, -0.3, 0.5))
+        self.play(PopIn(g))
+        self.play(GaugeTo(g, 60), duration=1.5)      # the needle swings and the readout counts
+
+    max / step: the scale and its numbered ticks (minor: ticks per step); start / end: where the scale
+    begins and ends, in degrees (0 = right, counterclockwise); decimals: of the readout."""
+
+    def __init__(self, max=120, step=20, minor=2, radius=2.0, value=0.0, unit="km/h", start=210.0, end=-30.0,
+                 decimals=0, color="#EEF1F5", muted="#8C95A4", face="#1A1F27", rim="#2E3542", needle="#EEF1F5",
+                 depth=-0.3, theme=DEFAULT):
+        from .tex import Tex
+        from .counter import Number
+        R = radius
+        self.max, self.start, self.end = max, start, end
+        pieces = [(circle(R + 0.06 * R), rim), (circle(R), face)]
+        n = int(round(max / step * minor))
+        for k in range(n + 1):
+            major = k % minor == 0
+            a = self._angle(max * k / n)
+            pieces.append((_bar(a, R * (0.78 if major else 0.84), R * 0.92, R * (0.03 if major else 0.016)),
+                           color if major else muted))
+        super().__init__(pieces, depth=depth, name="Gauge", theme=theme)
+        for k in range(0, n + 1, minor):
+            v = max * k / n
+            a = math.radians(self._angle(v))
+            t = Tex(f"{v:g}", height=0.15 * R, color=muted, theme=theme, math=False)
+            t.root.location = (0.62 * R * math.cos(a), -0.012, 0.62 * R * math.sin(a))
+            self.adopt(t)
+        self.needle = Shape([(_bar(0, -0.14 * R, 0.86 * R, 0.045 * R), needle), (circle(0.08 * R), needle),
+                             (circle(0.035 * R), face)], name="Needle", theme=theme)
+        self.needle.root.location = (0, -0.02, 0)
+        self.adopt(self.needle)
+        self.readout = Number(value, decimals=decimals, height=0.34 * R, color=color, theme=theme)
+        self.readout.root.location = (0, -0.012, -0.42 * R)
+        self.adopt(self.readout)
+        self.unit = None
+        if unit:
+            self.unit = Tex(unit, height=0.13 * R, color=muted, theme=theme, math=False)
+            self.unit.root.location = (0, -0.012, -0.66 * R)
+            self.adopt(self.unit)
+        self.value = value
+        self.needle.root.rotation_euler.y = -math.radians(self._angle(value))
+
+    def _angle(self, v):
+        return self.start + (self.end - self.start) * v / self.max
+
+    def _visible(self, frame, on, parts=None):
+        if parts is not None:
+            return super()._visible(frame, on, parts)
+        digits = set(self.readout.slots.values()) | set(self.readout.parts)
+        super()._visible(frame, on, [p for p in self.parts if p not in digits])
+        self.readout._visible(frame, on)
+
+
+class GaugeTo(Animation):
+    """Swing a Gauge's needle to value while its readout counts there, in step."""
+
+    def __init__(self, gauge, value, **kw):
+        super().__init__(gauge, **kw)
+        self.to = value
+
+    def apply(self, scene, f0, f1):
+        from .scene import _progress
+        g = self.mob
+        a = g.value
+        for f in range(f0, f1 + 1):
+            p = _progress(f0, f1, self.ease, f)
+            v = self.to if f == f1 else a + (self.to - a) * p
+            key(g.needle.root, "rotation_euler", f, (0, -math.radians(g._angle(v)), 0), "linear")
+            g.readout.set(f, v)
+        g.value = self.to
+
+
+class Compass(Shape):
+    """A flat compass: a ring with N, E, S, W and small ticks between. Its centre is its position."""
+
+    def __init__(self, radius=1.6, color="#EEF1F5", muted="#8C95A4", face="#1A1F27", rim="#2E3542", north=None,
+                 depth=-0.3, theme=DEFAULT):
+        from .tex import Tex
+        R = radius
+        pieces = [(circle(R + 0.06 * R), rim), (circle(R), face)]
+        for k in range(16):
+            a = 90 - k * 22.5
+            major = k % 4 == 0
+            pieces.append((_bar(a, R * (0.8 if major else 0.86), R * 0.94, R * (0.03 if major else 0.015)),
+                           color if major else muted))
+        pieces.append((circle(0.04 * R), muted))
+        super().__init__(pieces, depth=depth, name="Compass", theme=theme)
+        self.letters = {}
+        for name, a in (("N", 90), ("E", 0), ("S", -90), ("W", 180)):
+            t = Tex(name, height=0.2 * R, color=(north or color) if name == "N" else color, theme=theme, math=False)
+            t.root.location = (0.62 * R * math.cos(math.radians(a)), -0.012, 0.62 * R * math.sin(math.radians(a)))
+            self.adopt(t)
+            self.letters[name] = t
+
+
 # ------------------------------------------------------------------ icons
 def _glyph_home(s):
     house = [(-0.42 * s, -0.40 * s), (0.42 * s, -0.40 * s), (0.42 * s, 0.10 * s), (0.0, 0.46 * s),

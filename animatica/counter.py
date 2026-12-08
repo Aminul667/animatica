@@ -138,3 +138,54 @@ class Number(Mob):
         if text != self.text:
             self.text = text
             self._layout(frame)
+
+
+class Coords(Mob):
+    """A coordinate pair "(x, y)" whose numbers Count can change, e.g. a point's label while the axes
+    under it move:
+        c = Coords(3, 5, decimals=1, height=0.4)                 # (3.0, 5.0)
+        self.play(*c.count(0, 2), duration=3)                    # counts to (0.0, 2.0)
+    digits: places before the point to leave room for; signed: leave room for a minus sign too.
+    The brackets and comma never move."""
+
+    def __init__(self, x=0.0, y=0.0, decimals=1, height=0.4, color=None, digits=1, signed=False, theme=DEFAULT):
+        from .tex import Tex
+        super().__init__("Coords")
+        sample = ("-" if signed else "") + "0" * digits + ("." + "0" * decimals if decimals else "")
+        self.frame = Tex(r"(\phantom{" + sample + r"},\phantom{" + sample + "})", height=height, color=color,
+                         theme=theme)
+        probe = Tex("(0)", height=height, theme=theme)            # where digits sit against the brackets
+        lift = (probe.glyphs[1].location.y - probe.glyphs[0].location.y) * probe.root.scale[0]
+        for g in probe.glyphs:
+            data = g.data
+            bpy.data.objects.remove(g, do_unlink=True)
+            bpy.data.curves.remove(data)
+        bpy.data.objects.remove(probe.root, do_unlink=True)
+        self.adopt(self.frame)
+        s = self.frame.root.scale[0]
+        left, comma, right = self.frame.glyphs
+
+        def edge(g, side):
+            return (g.location.x + side * g.dimensions.x / 2) * s
+
+        self.x = Number(x, decimals, height, color, align="center", theme=theme)
+        self.y = Number(y, decimals, height, color, align="center", theme=theme)
+        w = sum(self.x._width(c) for c in sample) * self.x.root.scale[0]
+        z = left.location.y * s + lift
+        self.x.root.location = (edge(left, 1) + w / 2 + 0.02 * height, -0.002, z)
+        self.y.root.location = (edge(right, -1) - w / 2 - 0.02 * height, -0.002, z)
+        self.adopt(self.x)
+        self.adopt(self.y)
+        self.width, self.height = self.frame.width, self.frame.height
+
+    def count(self, x, y):
+        """The two Count animations that run this label to (x, y)."""
+        from .animations import Count
+        return [Count(self.x, x), Count(self.y, y)]
+
+    def _visible(self, frame, on, parts=None):
+        if parts is not None:
+            return super()._visible(frame, on, parts)
+        self.frame._visible(frame, on)
+        self.x._visible(frame, on)
+        self.y._visible(frame, on)

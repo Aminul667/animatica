@@ -134,6 +134,8 @@ auto = car(); auto.rotate(-37, "Y")                     # top-down car with soft
 arrow = Arrow(a, b, color="#2BD4EE", glow=1.0).add_halo()  # soft glow = a wider see-through copy
 Wedge(home_point, 2.75, 0, 37, "gold", opacity=0.16)    # the filled inside of an angle
 Reshape(street, centre=(3, 0), size=(0.012, 9), color="#FFFFFF", glow=0.22)  # stretch/move/recolour into a rectangle
+g = Gauge(max=120, unit="km/h"); self.play(GaugeTo(g, 60))  # speedometer: needle and readout in step
+Compass(radius=1.6)                                     # N, E, S, W ring (examples/dashboard.py)
 ```
 Shapes stack by depth (y): smaller is nearer the camera. `examples/graphics_demo.py` shows them together, `examples/map_to_grid.py` turns map streets into a grid; the full map scene lives in the Linear Algebra project.
 
@@ -238,9 +240,9 @@ DEFAULT.update(font="sans", graph_font="libertine")   # Fira Sans text, Libertin
 | `surface.py` | `Surface`: `ax.surface(f)` |
 | `plot.py` | `Graph`: `ax.plot(f)`, `ax.plot_parametric(f)` |
 | `tex.py` | `Tex`: LaTeX via latex + dvisvgm; `eq.part("x^2")` picks a term |
-| `graphics.py` | flat pieces: `Shape`, `RoundedRect`, `Card`, `icon`, `Pin`, `car`, `Pulse`, `Wedge`; `PopIn`, `Drop`, `Reshape` |
+| `graphics.py` | flat pieces: `Shape`, `RoundedRect`, `Card`, `icon`, `Pin`, `car`, `Pulse`, `Wedge`, `Gauge`, `Compass`; `PopIn`, `Drop`, `Reshape`, `GaugeTo` |
 | `linear.py` | `Plane` (`ax.plane()`), `ApplyMatrix`, `MatrixTex`: linear maps of the plane |
-| `counter.py` | `Number`: a value that `Count` runs to a new value |
+| `counter.py` | `Number`: a value that `Count` runs to a new value; `Coords`: a live "(x, y)" label |
 | `marks.py` | `Box`, `Underline`, `Note` (arrow + text) pointing at a term |
 | `animations.py` | `Create`, `FadeIn`, `FadeOut`, `FadeTo`, `Write`, `LightUp`, `Transform`, `Refine`, `Indicate`, `Count`, `MoveTo`, `Tug`, `HeadToTail`, `MoveCamera`, `OrbitCamera` |
 | `declutter.py` | moves overlapping 3D text out of the way along the camera's path |
