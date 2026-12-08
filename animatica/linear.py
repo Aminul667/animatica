@@ -17,7 +17,7 @@ import bpy
 from mathutils import Matrix, Vector
 
 from .animations import Animation
-from .keys import key
+from .keys import key, value_at
 from .materials import make
 from .mob import Mob
 from .theme import DEFAULT
@@ -157,12 +157,12 @@ def _apply_vector(v, A, B, f0, f1, ease):
         s, e = _map(v.start, M, space), _map(v.end, M, space)
         return s, e, (e - s)
 
-    off = v.root.location.copy()                          # moved by HeadToTail: parts are local to it
+    off = value_at(v.root, "location", f0)                # moved by HeadToTail: parts are local to it
     s1, e1, d1 = ends(B)
     back = tl * 0.85
     shaft_end = e1 - d1.normalized() * back if d1.length > 1e-6 else s1
     _morph(v.obj, [s1 - off, shaft_end - off], f0, f1, ease)
-    label0 = v.label.root.location.copy() if v.label is not None else None
+    label0 = value_at(v.label.root, "location", f0) if v.label is not None else None
     prev_q = None
     for f in range(f0, f1 + 1):
         M = _lerp(A, B, _progress(f0, f1, ease, f))
@@ -189,7 +189,7 @@ def _apply_vector(v, A, B, f0, f1, ease):
 
 def _apply_dot(d, A, B, f0, f1, ease):
     space = _space(d)
-    home = d._home if hasattr(d, "_home") else d.root.location.copy()
+    home = d._home if hasattr(d, "_home") else value_at(d.root, "location", f0)
     d._home = home
     key(d.root, "location", f0, _map(home, A, space), ease)
     key(d.root, "location", f1, _map(home, B, space), ease)

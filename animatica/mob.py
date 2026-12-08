@@ -96,7 +96,7 @@ class Mob:
                 v = drv.variables.new()
                 v.name, v.type = "s", "SINGLE_PROP"
                 v.targets[0].id_type, v.targets[0].id, v.targets[0].data_path = "OBJECT", self.root, '["show"]'
-                drv.expression = "(d / r if p else 1) * s"
+                drv.expression = "(d / max(r, 0.000001) if p else 1) * s"   # never divide by 0: a driver that fails once stays off
             if priority is not None:
                 from . import declutter
                 declutter.mark(self, size, priority)

@@ -100,7 +100,7 @@ class Line(Stroke):
     label: LaTeX beside the middle (direction 'u', 'd', 'l', 'r', 'ur'...)."""
 
     def __init__(self, a, b, color=None, stroke=None, tips=None, bend=0.0, label=None, direction="u",
-                 label_size=None, normal=None, theme=DEFAULT, parent=None, name="Line"):
+                 label_size=None, normal=None, theme=DEFAULT, parent=None, name="Line", camera=None):
         stroke = stroke or theme.stroke * theme.plot_stroke
         super().__init__(name, color or theme.text, stroke, theme, parent)
         self.ends = (a, b)
@@ -142,7 +142,7 @@ class Line(Stroke):
             from .shapes import _label
             m = (pts[0] + pts[-1]) / 2 if abs(bend) < 1e-6 else pts[len(pts) // 2]
             self.label = _label(self, label, m, 0.1, direction, self.color, theme,
-                                label_size or theme.label_size * 0.8)
+                                label_size or theme.label_size * 0.8, camera, camera is None)
         if not tips and abs(bend) < 1e-6:
             self._follow(a, b)
 
@@ -222,7 +222,7 @@ class Angle(Stroke):
     radius: arc size; colour: the theme highlight unless given."""
 
     def __init__(self, a, b, c, radius=0.45, label=None, label_size=None, color=None, stroke=None,
-                 right_angle=True, theme=DEFAULT, parent=None):
+                 right_angle=True, theme=DEFAULT, parent=None, camera=None):
         stroke = stroke or theme.stroke * 1.2
         super().__init__("Angle", color or theme.highlight_color, stroke, theme, parent)
         pa, pb, pc = _point(a), _point(b), _point(c)
@@ -246,6 +246,8 @@ class Angle(Stroke):
             t = Tex(label, height=size, color=self.color, theme=theme)
             # beside the mark, along the bisector, clear of it by the label's own size
             t.root.location = pb + bis * (reach + 0.12 + max(t.width, t.height) / 2)
+            if camera is not None:                    # 3D: keep facing the camera
+                t.face_camera(camera, priority=2)
             self.adopt(t)
             self.label = t
 
@@ -301,9 +303,12 @@ class Vector(Arrow):
     def plus(self, other, color=None, label=None, direction="ur", label_size=None):
         """The sum of this vector and other, drawn from this one's start."""
         end = self.start + (self.end - self.start) + (other.end - other.start)
-        return Vector(end, start=self.start, color=color or self.theme.highlight_color, label=label,
-                      direction=direction, label_size=label_size, theme=self.theme, parent=self.parent,
-                      camera=self.camera, flat=self.flat)
+        w = Vector(end, start=self.start, color=color or self.theme.highlight_color, label=label,
+                   direction=direction, label_size=label_size, theme=self.theme, parent=self.parent,
+                   camera=self.camera, flat=self.flat)
+        if hasattr(self, "axes"):
+            w.axes = self.axes                 # same coordinates (ApplyMatrix needs them)
+        return w
 
 
 class Components(Mob):

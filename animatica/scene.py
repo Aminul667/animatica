@@ -324,6 +324,10 @@ class Scene:
         self.camera.finish()
         declutter.run(self)
         effects.finish(self)
+        for o in bpy.data.objects:          # a driver that failed while the scene was being built is skipped
+            ad = o.animation_data           # until re-enabled (saved files reset it; stills would not)
+            for fc in (ad.drivers if ad else []):
+                fc.driver.is_valid = True
         s = self.bscene
         s.frame_start, s.frame_end = 1, max(2, self.frame(max(self.t, self.t_end)))
         return self

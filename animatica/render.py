@@ -70,6 +70,7 @@ def stills(scene, frames, out_dir, fps):
     paths = []
     for f in frames:
         scene.frame_set(f)
+        scene.frame_set(f)       # again: drivers (text sizes) read values keyed on this frame
         scene.render.image_settings.file_format = "PNG"
         scene.render.filepath = still_path(out_dir, f, fps)
         report.stage(f"Rendering still t={(f - 1) / fps:.2f}s")
