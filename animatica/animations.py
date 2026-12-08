@@ -203,6 +203,41 @@ class Indicate(Animation):
             em.default_value = base
 
 
+class Count(Animation):
+    """Run a Number to a new value: it counts there, eased like every other motion, so a dot
+    moved over the same time (MoveTo) stays in step with the reading.
+        self.play(Count(n, 1 / 3), duration=3)"""
+
+    def __init__(self, number, to, **kw):
+        super().__init__(number, **kw)
+        self.to = to
+
+    def apply(self, scene, f0, f1):
+        from .scene import _progress
+        n = self.mob
+        a = n.value
+        for f in range(f0, f1 + 1):
+            p = _progress(f0, f1, self.ease, f)
+            n.set(f, self.to if f == f1 else a + (self.to - a) * p)
+
+
+class MoveTo(Animation):
+    """Move a mob so its position becomes point (world coordinates), e.g. a dot along a number line:
+        self.play(MoveTo(dot, line.n2p(2.5)), Count(n, 2.5), duration=2)"""
+
+    def __init__(self, mob, point, **kw):
+        super().__init__(mob, **kw)
+        self.point = Vector(point)
+
+    def apply(self, scene, f0, f1):
+        from .scene import _world
+        r = self.mob.root
+        parent = (_world(r.parent) @ r.matrix_parent_inverse) if r.parent else None
+        local = parent.inverted() @ self.point if parent is not None else self.point
+        key(r, "location", f0, value_at(r, "location", f0), self.ease)
+        key(r, "location", f1, local, self.ease)
+
+
 class Write(Animation):
     """Handwriting: a glowing pen traces each symbol's outline, then the symbol fills in while the
     bright outline fades away. Symbols follow each other left to right, overlapping.

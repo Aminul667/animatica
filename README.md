@@ -80,6 +80,16 @@ self.play(Create(Note(eq.part("x^2"), "the height of each strip", direction="d")
 self.play(Indicate(eq.part("?")))                            # swells and flashes, then settles
 ```
 
+Numbers that change, and number lines:
+
+```python
+line = NumberLine((0, 4, 1), length=8, number_size=0.32)     # every step ticked and numbered, 0 too
+d = line.dot(0)
+label = Tex(r"x =", height=0.8)
+x = Number(0, decimals=2, height=0.8).next_to(label)          # fixed-width digits, so they don't jitter
+self.play(MoveTo(d, line.n2p(3.5)), Count(x, 3.5), duration=2.5)   # same easing: the reading follows the point
+```
+
 3D: the camera frames things for you and moves along arcs.
 
 ```python
@@ -161,14 +171,15 @@ DEFAULT.update(highlight="pink")
 | Module | What |
 |---|---|
 | `scene.py` | `Scene` (timeline in seconds, `play`, `wait`, `at=`, `background=`, `mark`, `build`), `Camera` (`flat`, `orbit`, `frame`) |
-| `axes.py` | `Axes` (2D), `ThreeDAxes`, `Grid`, `c2p()` coordinate -> world position; per-axis `colors` |
+| `axes.py` | `Axes` (2D), `ThreeDAxes`, `NumberLine`, `Grid`, `c2p()` coordinate -> world position; per-axis `colors` |
 | `shapes.py` | `Dot`, `Arrow`, `DashedLine`, `Group` (also usable without axes) |
 | `regions.py` | `Area`, `Riemann`, `Polygon` (filled shapes with outlines; `Refine` splits rectangles) |
 | `surface.py` | `Surface`: `ax.surface(f)` |
 | `plot.py` | `Graph`: `ax.plot(f)`, `ax.plot_parametric(f)` |
 | `tex.py` | `Tex`: LaTeX via latex + dvisvgm; `eq.part("x^2")` picks a term |
+| `counter.py` | `Number`: a value that `Count` runs to a new value |
 | `marks.py` | `Box`, `Underline`, `Note` (arrow + text) pointing at a term |
-| `animations.py` | `Create`, `FadeIn`, `FadeOut`, `Write`, `LightUp`, `Transform`, `Refine`, `Indicate`, `MoveCamera`, `OrbitCamera` |
+| `animations.py` | `Create`, `FadeIn`, `FadeOut`, `Write`, `LightUp`, `Transform`, `Refine`, `Indicate`, `Count`, `MoveTo`, `MoveCamera`, `OrbitCamera` |
 | `declutter.py` | moves overlapping 3D text out of the way along the camera's path |
 | `theme.py` | colours, line width, look (`DEFAULT`, the `GLOW` preset): the visual identity |
 | `effects.py` | bloom + vignette (compositor), glossy floor; applied by `Scene.build()` |

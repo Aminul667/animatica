@@ -1,0 +1,140 @@
+"""Numbers that change: a value shown with fixed-width digits that Count runs to a new value.
+
+    n = Number(0, decimals=4, height=0.8)          # 0.0000
+    self.play(Create(n))
+    self.play(Count(n, 1 / 3), duration=3)         # counts up to 0.3333 (animations.py)
+
+Each digit place holds one object per character, and the right one is shown frame by frame
+(plain visibility keyframes), so the result stays an ordinary, hand-editable .blend.
+"""
+import bpy
+from mathutils import Vector
+
+from .keys import key
+from .materials import make
+from .mob import Mob
+from .tex import ORIENT, _center_origin, _import_glyphs, _line_height, svg_for
+from .theme import DEFAULT
+
+CHARS = "0123456789.-"
+_FONT = {}
+
+
+def _font(preamble):
+    """The digit glyphs once per preamble: {char: (curve data, width, centre height)}, the digit
+    advance, and the space after a non-digit (all in SVG units)."""
+    if preamble not in _FONT:
+        glyphs = _import_glyphs(svg_for(r"0123456789.{-}", True, preamble))
+        if len(glyphs) != len(CHARS):
+            raise RuntimeError(f"expected {len(CHARS)} glyphs for the digits, got {len(glyphs)}")
+        cs = [sum((g.matrix_world @ Vector(c) for c in g.bound_box), Vector()) / 8 for g in glyphs]
+        widths = [g.dimensions.x for g in glyphs]
+        base = sum(cs[i].y for i in range(10)) / 10            # digits centred on 0
+        chars = {}
+        for ch, g, c, w in zip(CHARS, glyphs, cs, widths):
+            _center_origin(g)
+            data = g.data
+            data.fill_mode = "BOTH"
+            chars[ch] = (data, w, c.y - base)
+            bpy.data.objects.remove(g, do_unlink=True)
+        advance = (cs[9].x - cs[0].x) / 9                     # tabular: every digit this wide
+        gap = advance - sum(widths[:10]) / 10                  # the space around a digit's ink
+        _FONT[preamble] = (chars, advance, gap)
+    return _FONT[preamble]
+
+
+class Number(Mob):
+    """A number on screen that Count can change.
+    decimals: digits after the point; height: font size (line height, like Tex);
+    align: which part sits at the position: 'left', 'center' or 'right'."""
+
+    def __init__(self, value=0.0, decimals=2, height=0.5, color=None, align="center", theme=DEFAULT,
+                 orient="screen"):
+        super().__init__("Number")
+        self.theme, self.decimals, self.align = theme, decimals, align
+        self.value = value
+        self.chars, self.advance, self.gap = _font(theme.tex_preamble)
+        s = height * theme.tex_scale / _line_height(theme.tex_preamble)
+        self.root.scale = (s, s, s)
+        self.root.rotation_euler = ORIENT[orient]
+        self.mat = make("Number", color or theme.text, look=theme.look, glow=theme.text_glow)
+        self.mats.append(self.mat)
+        self.slots = {}                  # (place, char) -> object
+        self.state = {}                  # object -> (shown, x) as keyed so far
+        self.on = False
+        self.text = self.format(value)
+        self._layout(0, keyed=False)
+
+    # ------------------------------------------------------------ layout
+    def format(self, v):
+        s = f"{v:.{self.decimals}f}"
+        return s.lstrip("-") if float(s) == 0 else s          # no "-0.00"
+
+    def _width(self, ch):
+        return self.advance if ch.isdigit() else self.chars[ch][1] + self.gap
+
+    @property
+    def width(self):
+        return sum(self._width(c) for c in self.text) * self.root.scale[0]
+
+    def _slot(self, place, ch):
+        o = self.slots.get((place, ch))
+        if o is None:
+            o = bpy.data.objects.new(f"Number.{place}.{ch}", self.chars[ch][0])
+            bpy.context.scene.collection.objects.link(o)
+            self._add(o, self.mat)
+            self.state[o] = (False, None)
+            self.slots[(place, ch)] = o
+        return o
+
+    def _places(self):
+        total = sum(self._width(c) for c in self.text)
+        x = {"left": 0.0, "right": -total}.get(self.align, -total / 2)
+        out = {}
+        for i, ch in enumerate(self.text):
+            w = self._width(ch)
+            out[self._slot(i, ch)] = Vector((x + w / 2, self.chars[ch][2], 0))
+            x += w
+        return out
+
+    def _layout(self, frame, keyed=True):
+        want = self._places() if self.on or not keyed else {}
+        for o, (shown, x) in list(self.state.items()):
+            on = o in want
+            if on and want[o] != x:
+                if keyed:
+                    key(o, "location", frame, want[o], "step")
+                    x = want[o].copy()
+                else:
+                    o.location = want[o]          # not keyed yet: the first showing keys it
+            if keyed and on != shown:
+                for prop in ("hide_render", "hide_viewport"):
+                    setattr(o, prop, not on)
+                    o.keyframe_insert(prop, frame=frame)
+            self.state[o] = (on if keyed else False, x)
+
+    def next_to(self, tex, gap=0.3):
+        """Sit right after a Tex (e.g. "x ="), gap x the line height apart; aligns left."""
+        from .scene import _world
+        w = _world(tex.root)
+        right = (w.to_3x3() @ Vector((1, 0, 0))).normalized()
+        line = tex.line * tex.root.scale[0]
+        self.align = "left"
+        self._layout(0, keyed=False)
+        self.root.location = w.to_translation() + right * (tex.width / 2 + gap * line)
+        return self
+
+    # ------------------------------------------------------------ keyed state
+    def _visible(self, frame, on, parts=None):
+        if parts is not None:
+            return super()._visible(frame, on, parts)
+        self.on = on
+        self._layout(frame)
+
+    def set(self, frame, value):
+        """Show value from frame on."""
+        self.value = value
+        text = self.format(value)
+        if text != self.text:
+            self.text = text
+            self._layout(frame)

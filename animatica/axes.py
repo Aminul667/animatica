@@ -80,8 +80,9 @@ class Axes(Mob):
                 continue
             side = self._tick_dir(i)
             t = math.ceil(lo / step - 1e-9) * step              # first multiple of step >= lo
-            while t <= hi - step * 0.25 + 1e-9:
-                if abs(t - cross[i]) > 1e-9:
+            end = hi + 1e-9 if (self.dims == 1 and not tips) else hi - step * 0.25 + 1e-9   # the tip's place
+            while t <= end:
+                if self.dims == 1 or abs(t - cross[i]) > 1e-9:     # a number line marks 0 too
                     p = list(cross)
                     p[i] = t
                     c = Vector(self.c2l(*p))
@@ -222,18 +223,18 @@ class Axes(Mob):
         return self.theme.color(1 + n)
 
     def _extras(self):
-        flat = self.dims == 2
+        flat = self.dims < 3
         return dict(theme=self.theme, parent=self.root, flat=flat,
                     camera=None if flat else bpy.context.scene.camera)
 
     def _front(self, p):
         """2D: just in front of the grid and axes; 3D: as is."""
         v = Vector(p)
-        if self.dims == 2:
+        if self.dims < 3:
             v.y -= 0.02
         return v
 
-    def dot(self, x, y, z=0, label=None, color=None, radius=None, direction="ur", label_size=None):
+    def dot(self, x, y=0, z=0, label=None, color=None, radius=None, direction="ur", label_size=None):
         """A glowing point at (x, y[, z]), optionally labelled (LaTeX). Play Create(dot) to pop it in."""
         from .shapes import Dot
         big = self.theme.text_3d if self.dims == 3 else 1.0
@@ -271,6 +272,8 @@ class Axes(Mob):
     # ------------------------------------------------------------ coordinates
     def c2l(self, x=0, y=0, z=0):
         """Coordinates -> position relative to the axes' root."""
+        if self.dims == 1:
+            return (x * self.units[0], 0.0, 0.0)
         if self.dims == 2:
             return (x * self.units[0], 0.0, y * self.units[1])
         return (x * self.units[0], y * self.units[1], z * self.units[2])
@@ -308,6 +311,21 @@ class Axes(Mob):
             lab._fade(grow_end, 0.0)
             lab._fade(f1, 1.0, ease=ease)
         self._alpha = 1.0
+
+
+class NumberLine(Axes):
+    """A single horizontal axis with every step ticked and numbered (0 included).
+        line = NumberLine((0, 5, 1), length=8)
+        d = line.dot(2)                    # a point on it; line.n2p(2.5) is the world position of 2.5
+    Takes the other Axes options too (tips, number_format, color, number_size...)."""
+    dims = 1
+
+    def __init__(self, x_range=(0, 5, 1), length=None, numbers=True, tips=False, **kw):
+        super().__init__(x_range=x_range, x_length=length, numbers=numbers, tips=tips, **kw)
+
+    def n2p(self, x):
+        """Number -> world position on the line."""
+        return self.c2p(x)
 
 
 class ThreeDAxes(Axes):
