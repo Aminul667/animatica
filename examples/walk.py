@@ -32,8 +32,8 @@ class WalkDemo(Scene):
         readout = Coords(0, 0, decimals=1, height=0.34, color=CYAN, column=True, signed=True,
                          theme=DEFAULT.graph)
         self.play(PopIn(box), PopIn(walker), duration=0.5)
-        self.add(readout, at=0.6)
         self.play(Walk(walker, out, bob=0.03), Track(d, P(*home, -0.05), walker, readout=readout), duration=4)
+        self.play(FadeIn(readout), duration=0.5, at=1.2)   # keyed after Track, still shows the live count
         self.play(FadeTo(out, 0.35), duration=0.5)
         self.play(Walk(walker, back, bob=0.03), Track(d, P(*home, -0.05), walker, readout=readout), duration=3)
         self.wait(0.6)

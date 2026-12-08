@@ -10,7 +10,7 @@ Each digit place holds one object per character, and the right one is shown fram
 import bpy
 from mathutils import Vector
 
-from .keys import key
+from .keys import fcurves, key
 from .materials import make
 from .mob import Mob
 from .tex import ORIENT, _center_origin, _import_glyphs, _line_height, svg_for
@@ -58,11 +58,14 @@ class Number(Mob):
         self.root.scale = (s, s, s)
         self.root.rotation_euler = ORIENT[orient]
         self.mat = make("Number", color or theme.text, look=theme.look, glow=theme.text_glow)
+        self.mat.surface_render_method = "BLENDED"       # smooth fades, not grainy half-alpha (like Tex)
         self.mats.append(self.mat)
         self.slots = {}                  # (place, char) -> object
         self.state = {}                  # object -> (shown, x) as keyed so far
         self.on = False
         self.text = self.format(value)
+        self._first = (value, self.text)                 # the state before any event
+        self.events = []                                 # (frame, order, "on" | "value", x): what was keyed
         self._layout(0, keyed=False)
 
     # ------------------------------------------------------------ layout
@@ -125,16 +128,45 @@ class Number(Mob):
         return self
 
     # ------------------------------------------------------------ keyed state
+    # The digits are keyed as a sequence of changes, so they must be keyed in time order. Every
+    # change is logged; one that lands before the latest keyed frame (e.g. FadeIn played after a
+    # Track that already counted past it) clears the digit keys and replays the log in time order.
     def _visible(self, frame, on, parts=None):
         if parts is not None:
             return super()._visible(frame, on, parts)
-        self.on = on
-        self._layout(frame)
+        self._event(frame, "on", on)
 
     def set(self, frame, value):
         """Show value from frame on."""
-        self.value = value
-        text = self.format(value)
+        self._event(frame, "value", value)
+
+    def _event(self, frame, kind, x):
+        late = bool(self.events) and frame < self.events[-1][0]
+        self.events.append((frame, len(self.events), kind, x))
+        if not late:
+            self._apply(frame, kind, x)
+            return
+        self.events.sort(key=lambda e: (e[0], e[1]))
+        for o in self.state:                             # back to as built: hidden, nothing keyed
+            for fc in fcurves(o):
+                if fc.data_path in ("location", "hide_render", "hide_viewport"):
+                    fc.keyframe_points.clear()
+            for prop in ("hide_render", "hide_viewport"):
+                setattr(o, prop, True)
+                o.keyframe_insert(prop, frame=0)
+            self.state[o] = (False, None)
+        self.on = False
+        self.value, self.text = self._first
+        for f, _, k, v in self.events:
+            self._apply(f, k, v)
+
+    def _apply(self, frame, kind, x):
+        if kind == "on":
+            self.on = x
+            self._layout(frame)
+            return
+        self.value = x
+        text = self.format(x)
         if text != self.text:
             self.text = text
             self._layout(frame)
