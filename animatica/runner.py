@@ -5,6 +5,7 @@ import importlib.util
 import inspect
 import json
 import os
+import re
 import sys
 import traceback
 
@@ -61,12 +62,15 @@ else:
     sys.exit(2)
 
 media = os.path.join(os.path.dirname(script), "media")
+# a numbered script (p01_map.py, 01_map.py) numbers its outputs: media/01_<Scene>/01_<Scene>_1080p24.mp4
+m = re.match(r"[A-Za-z]?(\d+)_", os.path.basename(script))
+number = m.group(1) if m else None
 for cls in chosen:
     try:
         report.stage(f"Building {cls.__name__}")
         scene = cls().build()
         scene.output(media, last_frame=opts["last_frame"], at=opts["at"], video=not opts["blend_only"],
-                     keep_frames=opts["keep_frames"], force=opts.get("force", False))
+                     keep_frames=opts["keep_frames"], force=opts.get("force", False), number=number)
     except Exception:
         traceback.print_exc()
         print(f"ANIMATICA_ERROR {cls.__name__} failed (see the traceback above)", flush=True)

@@ -332,13 +332,16 @@ class Scene:
         s.frame_start, s.frame_end = 1, max(2, self.frame(max(self.t, self.t_end)))
         return self
 
-    def output(self, media_dir, last_frame=False, at=None, video=True, keep_frames=False, force=False):
-        """Used by the `animatica` command. Writes into media/<SceneName>/:
-           <SceneName>.blend, <quality>.mp4 (e.g. 1080p60.mp4), stills/t03.50s.png
+    def output(self, media_dir, last_frame=False, at=None, video=True, keep_frames=False, force=False,
+               number=None):
+        """Used by the `animatica` command. Writes into media/<name>/:
+           <name>.blend, <name>_<quality>.mp4 (e.g. VectorMap_1080p24.mp4), stills/t03.50s.png
+        name is the Scene's class name, after the script's number if it has one (p01_map.py -> 01_VectorMap),
+        so the folders and videos of a numbered series sort in order.
         An output whose scene fingerprint matches its last render (and still exists) is skipped,
         unless force."""
         s = self.bscene
-        name = type(self).__name__
+        name = type(self).__name__ if number is None else f"{number}_{type(self).__name__}"
         q = config.preset()
         out = os.path.join(media_dir, name)
         os.makedirs(out, exist_ok=True)
@@ -368,7 +371,7 @@ class Scene:
                 cache.store(p, fp)
                 print("ANIMATICA_RESULT still", done, flush=True)
         elif video:
-            mp4 = os.path.join(out, q["name"] + ".mp4")
+            mp4 = os.path.join(out, f"{name}_{q['name']}.mp4")
             fp = fingerprint.scene_fingerprint(s, ("video",))
             if not force and not keep_frames and cache.fresh(mp4, fp):
                 print("ANIMATICA_SKIP video", mp4, flush=True)
@@ -379,7 +382,7 @@ class Scene:
 
 
 class _Cache:
-    """media/<Scene>/.animatica_cache.json: output file -> fingerprint of the scene that made it."""
+    """media/<name>/.animatica_cache.json: output file -> fingerprint of the scene that made it."""
 
     def __init__(self, folder):
         self.path = os.path.join(folder, ".animatica_cache.json")

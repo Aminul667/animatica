@@ -195,9 +195,11 @@ Unchanged scenes are not rendered again: after building, the scene's fingerprint
 geometry, materials, camera, render settings) is compared with the one that made the existing file
 (`media/<Scene>/.animatica_cache.json`). Any change, even one colour digit, renders again.
 
-Output: `media/<Scene>/<Scene>.blend`, `media/<Scene>/<quality>.mp4` (e.g. `1080p60.mp4`),
+Output: `media/<Scene>/<Scene>.blend`, `media/<Scene>/<Scene>_<quality>.mp4` (e.g. `Intro_1080p60.mp4`),
 `media/<Scene>/stills/t02.00s.png`. Video frames are rendered to a temp folder and deleted
-(`--keep-frames` keeps them).
+(`--keep-frames` keeps them). A numbered script numbers its outputs, so a series sorts in order, in the
+file browser and in a video editor: `p01_vector_map.py` (or `01_vector_map.py`) with scene `VectorMap`
+writes `media/01_VectorMap/01_VectorMap_1080p24.mp4`.
 
 In Blender's **Scripting** tab, end the script with `MyVideo().build()` to rebuild it live.
 

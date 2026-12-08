@@ -6,7 +6,7 @@
     animatica scene.py MyScene --at 2,4.5 stills at those times (seconds)
     animatica scene.py MyScene -p         open the result when finished
     animatica scene.py -a                 every scene in the file
-    animatica scene.py MyScene --blend    only build media/MyScene/MyScene.blend
+    animatica scene.py MyScene --blend    only build media/MyScene/MyScene.blend (numbered script p01_x.py: media/01_MyScene/)
     animatica --set-blender "C:/.../blender.exe"   remember which Blender to use
 """
 import argparse
