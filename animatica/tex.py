@@ -211,6 +211,7 @@ class Tex(Mob):
         super().__init__("Tex")
         self.latex = latex
         self.theme = theme
+        self.math = math
         glyphs = _import_glyphs(svg_for(latex, math, theme.tex_preamble))
         lo, hi = _extent(glyphs)
         height *= theme.tex_scale
@@ -227,6 +228,8 @@ class Tex(Mob):
             g.data.fill_mode = "BOTH"
             g.data.extrude = depth / s if depth else 0.0
             m = make(f"Tex.{i}", g.get("fill") or color or theme.text, look=theme.look, glow=theme.text_glow)
+            if hasattr(m, "surface_render_method"):
+                m.surface_render_method = "BLENDED"        # smooth fades, not grainy half-alpha
             self._add(g, m)
             self.glyphs.append(g)
             self.glyph_mats.append(m)
@@ -245,23 +248,26 @@ class Tex(Mob):
             return Part(self, [self.glyphs[i] for i in glyphs])
         if latex is None:
             return Part(self, list(self.glyphs))
-        sub = _import_glyphs(svg_for(latex, True, self.theme.tex_preamble))
-        want = [_signature(g) for g in sub]
-        for g in sub:
-            data = g.data
-            bpy.data.objects.remove(g, do_unlink=True)
-            bpy.data.curves.remove(data)
-        n = len(want)
-        for loose in (False, True):        # exact shapes first; then ignore the width/height ratio
-            same = (lambda a, b: a[:2] == b[:2]) if loose else (lambda a, b: a == b)
-            hits = [i for i in range(len(self.signatures) - n + 1)
-                    if all(same(self.signatures[i + k], want[k]) for k in range(n))]
-            if hits:
-                if occurrence >= len(hits):
-                    raise ValueError(f"{latex!r} appears {len(hits)} time(s) in {self.latex!r}; "
-                                     f"occurrence={occurrence} is too many")
-                i = hits[occurrence]
-                return Part(self, self.glyphs[i:i + n])
+        # compiled in this Tex's own mode first (text digits differ from maths digits), then the other
+        own = getattr(self, "math", True)
+        for math in (own, not own):
+            sub = _import_glyphs(svg_for(latex, math, self.theme.tex_preamble))
+            want = [_signature(g) for g in sub]
+            for g in sub:
+                data = g.data
+                bpy.data.objects.remove(g, do_unlink=True)
+                bpy.data.curves.remove(data)
+            n = len(want)
+            for loose in (False, True):        # exact shapes first; then ignore the width/height ratio
+                same = (lambda a, b: a[:2] == b[:2]) if loose else (lambda a, b: a == b)
+                hits = [i for i in range(len(self.signatures) - n + 1)
+                        if all(same(self.signatures[i + k], want[k]) for k in range(n))]
+                if hits:
+                    if occurrence >= len(hits):
+                        raise ValueError(f"{latex!r} appears {len(hits)} time(s) in {self.latex!r}; "
+                                         f"occurrence={occurrence} is too many")
+                    i = hits[occurrence]
+                    return Part(self, self.glyphs[i:i + n])
         raise ValueError(f"{latex!r} was not found in {self.latex!r}")
 
 

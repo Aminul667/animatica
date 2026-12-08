@@ -148,6 +148,16 @@ class Card(Shape):
         self.adopt(v)
         self.width, self.height = w, h
 
+    def _fade(self, frame, value, mats=None, ease="smooth"):
+        """Dimmed (FadeTo 0.3), the text and rim fade but the card stays solid, so nothing behind
+        shows through; it goes see-through only in the last quarter of a fade out."""
+        if mats is not None:
+            return super()._fade(frame, value, mats, ease)
+        fill = self.mats[1]
+        super()._fade(frame, value, [m for m in self.mats if m is not fill], ease)
+        key(alpha_socket(fill), "default_value", frame, min(1.0, 4 * value) * fill.get("opacity", 1.0), ease)
+        self._alpha = value
+
 
 # ------------------------------------------------------------------ icons
 def _glyph_home(s):
