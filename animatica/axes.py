@@ -255,10 +255,12 @@ class Axes(Mob):
         v.axes = self
         return v
 
-    def plane(self, step=1.0, extent=1.0, color=None, axis_color=None):
-        """Grid lines that ApplyMatrix can move (2D axes). See linear.py."""
+    def plane(self, step=1.0, extent=1.0, colors=("red", "gold", "blue"), axis_color=None, dim=0.75):
+        """Grid lines that ApplyMatrix can move (2D axes), each keeping the colour of where it
+        started. See linear.py."""
         from .linear import Plane
-        return Plane(self, step=step, extent=extent, color=color, axis_color=axis_color, theme=self.theme)
+        return Plane(self, step=step, extent=extent, colors=colors, axis_color=axis_color, dim=dim,
+                     theme=self.theme)
 
     def guides(self, x, y, z=0, color=None):
         """Dashed lines from the point to the axes (2D: down to x and across to y;

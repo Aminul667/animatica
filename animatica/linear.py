@@ -83,20 +83,39 @@ def _morph_curves(objs, B, space, f0, f1, ease):
 
 
 # ------------------------------------------------------------------ the plane
+def _hex(c):
+    h = c.lstrip("#")
+    return tuple(int(h[i:i + 2], 16) / 255 for i in (0, 2, 4))
+
+
+def _gradient(stops, t):
+    """Colour at t (0..1) along the stops (sRGB tuples), blended evenly between neighbours."""
+    t = min(max(t, 0.0), 1.0) * (len(stops) - 1)
+    i = min(int(t), len(stops) - 2)
+    a, b, k = stops[i], stops[i + 1], t - i
+    return tuple(x + (y - x) * k for x, y in zip(a, b))
+
+
 class Plane(Mob):
     """Grid lines that a matrix can move (see ApplyMatrix); usually made with ax.plane().
+    Every line keeps the colour of where it started, along a gradient (by default red on the
+    left/bottom, through gold, to blue on the right/top), so you can follow each line to where it
+    lands; the lines through the origin are white. Thin and dim, so vectors read on top.
     step: line spacing (coordinates); extent: how far past the axes the lines reach (x the axes'
-    size), so the plane still fills the view after it is squeezed or turned."""
+    size), so the plane still fills the view after it is squeezed or turned.
+    colors: the gradient stops (names or hex); dim: brightness of the lines."""
 
-    def __init__(self, axes, step=1.0, extent=1.0, color=None, axis_color=None, stroke=None, theme=DEFAULT):
+    def __init__(self, axes, step=1.0, extent=1.0, colors=("red", "gold", "blue"), axis_color=None,
+                 stroke=None, dim=0.75, theme=DEFAULT):
         super().__init__("Plane")
         self.axes = axes
         self.root.parent = axes.root
-        (x0, x1, _), (y0, y1, _) = axes.ranges[:2]
-        px, py = extent * (x1 - x0), extent * (y1 - y0)
-        x0, x1, y0, y1 = x0 - px, x1 + px, y0 - py, y1 + py
+        (ax0, ax1, _), (ay0, ay1, _) = axes.ranges[:2]
+        px, py = extent * (ax1 - ax0), extent * (ay1 - ay0)
+        x0, x1, y0, y1 = ax0 - px, ax1 + px, ay0 - py, ay1 + py
         ux, uy = axes.units[:2]
         depth = -0.005                                  # in front of the fixed grid, behind vectors
+        stops = [_hex(theme.named.get(c, c) if c != "highlight" else theme.highlight_color) for c in colors]
 
         def ticks(lo, hi):
             k, out = int(lo // step), []
@@ -106,16 +125,22 @@ class Plane(Mob):
                 k += 1
             return out
 
-        lines, axes_lines = [], []
-        for x in ticks(x0, x1):
+        stroke = stroke or theme.stroke * 0.55
+        self.curves = []
+        for x in ticks(x0, x1):                 # vertical lines, coloured by x within the axes
             seg = [(x * ux, depth, y0 * uy), (x * ux, depth, y1 * uy)]
-            (axes_lines if abs(x) < 1e-9 else lines).append(seg)
-        for y in ticks(y0, y1):
+            if abs(x) < 1e-9:
+                self.curves.append(self._curve("PlaneAxis", [seg], axis_color or theme.text, stroke * 1.5, theme, 1.3))
+            else:
+                c = _gradient(stops, (x - ax0) / (ax1 - ax0))
+                self.curves.append(self._curve("PlaneLine", [seg], c, stroke, theme, dim))
+        for y in ticks(y0, y1):                 # horizontal lines, coloured by y
             seg = [(x0 * ux, depth, y * uy), (x1 * ux, depth, y * uy)]
-            (axes_lines if abs(y) < 1e-9 else lines).append(seg)
-        stroke = stroke or theme.stroke * 0.8
-        self.curves = [self._curve("PlaneLines", lines, color or theme["blue"], stroke, theme, 1.3),
-                       self._curve("PlaneAxes", axes_lines, axis_color or theme.text, stroke * 1.5, theme, 1.6)]
+            if abs(y) < 1e-9:
+                self.curves.append(self._curve("PlaneAxis", [seg], axis_color or theme.text, stroke * 1.5, theme, 1.3))
+            else:
+                c = _gradient(stops, (y - ay0) / (ay1 - ay0))
+                self.curves.append(self._curve("PlaneLine", [seg], c, stroke, theme, dim))
 
     def _curve(self, name, segs, color, stroke, theme, glow):
         cu = bpy.data.curves.new(name, "CURVE")
@@ -142,6 +167,53 @@ class Plane(Mob):
 
     def _apply(self, A, B, f0, f1, ease):
         _morph_curves(self.curves, B, _space(self), f0, f1, ease)
+
+
+# ------------------------------------------------------------------ showing a matrix
+def _num(v):
+    return str(int(round(v))) if abs(v - round(v)) < 1e-9 else f"{v:g}"
+
+
+class MatrixTex(Mob):
+    r"""A matrix whose columns wear the colours of the vectors they describe (the first column is
+    where the first basis vector lands), on a dark card so it reads over the plane.
+        m = MatrixTex([[1, 1], [0, 1]], colors=("green", "purple")).move_to((4.5, 0, 2.5))
+        self.play(FadeIn(m))
+    colors: one per column (theme names or hex; None = text colour); card=False: no card."""
+
+    def __init__(self, matrix, colors=None, height=0.55, card=True, theme=DEFAULT):
+        super().__init__("Matrix")
+        rows = [list(r) for r in matrix]
+        names = []
+        for j in range(len(rows[0])):
+            c = colors[j] if colors and j < len(colors) else None
+            names.append(c)
+        cells = []
+        for r in rows:
+            cells.append(" & ".join(
+                (r"\color{%s}{%s}" % (names[j], _num(v)) if names[j] in theme.named or names[j] == "highlight"
+                 else (r"\textcolor[HTML]{%s}{%s}" % (names[j].lstrip("#").upper(), _num(v)) if names[j] else _num(v)))
+                for j, v in enumerate(r)))
+        latex = r"\begin{pmatrix} " + r" \\ ".join(cells) + r" \end{pmatrix}"
+        from .tex import Tex
+        self.tex = Tex(latex, height=height, theme=theme)
+        self.tex.root.location = (0, -0.035, 0)            # in front of the plane's lines
+        self.adopt(self.tex)
+        self.card = None
+        if card:
+            pad = height * 0.45
+            w, h = self.tex.width + 2 * pad, self.tex.height + 2 * pad
+            bpy.ops.mesh.primitive_plane_add(size=1)
+            card_ob = bpy.context.active_object
+            card_ob.name = "MatrixCard"
+            for v in card_ob.data.vertices:              # real size (a scaled plane rounds unevenly)
+                v.co.x *= w
+                v.co.y *= h
+            card_ob.rotation_euler = (1.5707963, 0, 0)
+            card_ob.location = (0, -0.03, 0)
+            bev = card_ob.modifiers.new("Round", "BEVEL")
+            bev.affect, bev.width, bev.segments = "VERTICES", min(w, h) * 0.18, 6
+            self.card = self._add(card_ob, make("MatrixCard", theme.background, look="flat"))
 
 
 # ------------------------------------------------------------------ moving each kind of mob

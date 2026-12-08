@@ -108,12 +108,16 @@ Linear maps: a plane of grid lines that a matrix moves, with vectors, dots and g
 
 ```python
 ax = Axes(x_range=(-6, 6, 1), y_range=(-4, 4, 1), x_length=12, y_length=8, grid=True, tips=False)
-plane = ax.plane()                                  # blue lines reaching past the axes (extent=, step=)
-i = ax.vector(1, 0, color=DEFAULT["red"], label=r"\hat\imath")
+plane = ax.plane()                  # every line keeps the colour of where it started: red -> gold -> blue
+i = ax.vector(1, 0, color=DEFAULT["green"], label=r"\hat\imath")      # basis colours outside the gradient
+m = MatrixTex([[1, 1], [0, 1]], colors=("green", "purple")).move_to((7.6, 0, 2.6))   # columns = basis colours
+self.play(FadeIn(m))
 self.play(ApplyMatrix([[1, 1], [0, 1]], plane, i, p), duration=2.5)   # matrices stack: B @ A
 ```
+`ax.plane(colors=(...), dim=, step=, extent=)` changes the gradient, brightness, spacing and reach.
 In between, points move straight from the old image to the new one ((1-t)A + tB); lines keep their
 thickness (shape keys), and arrow tips and labels ride on the tips (labels stay on their side).
+3x3 matrices work on `ThreeDAxes` vectors and dots (see `examples/space_3d.py`).
 
 Numbers that change, and number lines:
 
@@ -213,7 +217,7 @@ DEFAULT.update(highlight="pink")
 | `surface.py` | `Surface`: `ax.surface(f)` |
 | `plot.py` | `Graph`: `ax.plot(f)`, `ax.plot_parametric(f)` |
 | `tex.py` | `Tex`: LaTeX via latex + dvisvgm; `eq.part("x^2")` picks a term |
-| `linear.py` | `Plane` (`ax.plane()`), `ApplyMatrix`: linear maps of the plane |
+| `linear.py` | `Plane` (`ax.plane()`), `ApplyMatrix`, `MatrixTex`: linear maps of the plane |
 | `counter.py` | `Number`: a value that `Count` runs to a new value |
 | `marks.py` | `Box`, `Underline`, `Note` (arrow + text) pointing at a term |
 | `animations.py` | `Create`, `FadeIn`, `FadeOut`, `Write`, `LightUp`, `Transform`, `Refine`, `Indicate`, `Count`, `MoveTo`, `HeadToTail`, `MoveCamera`, `OrbitCamera` |
