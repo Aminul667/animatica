@@ -293,7 +293,7 @@ class Angle(Stroke):
         if label:
             from .tex import Tex
             size = label_size or theme.label_size * 0.8
-            t = Tex(label, height=size, color=self.color, theme=theme)
+            t = Tex(label, height=size, color=self.color, theme=theme.graph)
             # beside the mark, along the bisector, clear of it by the label's own size
             t.root.location = pb + bis * (reach + 0.12 + max(t.width, t.height) / 2)
             if camera is not None:                    # 3D: keep facing the camera

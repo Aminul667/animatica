@@ -218,6 +218,7 @@ a file changes the whole video:
 ```python
 DEFAULT.update(look="flat", bloom=0, vignette=1, floor=False)   # no glow
 DEFAULT.update(highlight="pink")
+DEFAULT.update(font="sans", graph_font="libertine")   # Fira Sans text, Libertine on graphs (axes, point labels)
 ```
 
 `docs/palettes.html` compares other palettes (dark, light and coloured backgrounds).

@@ -22,7 +22,7 @@ DIRECTIONS = {"ur": (1, 1), "ul": (-1, 1), "dr": (1, -1), "dl": (-1, -1),
 
 def _label(owner, text, anchor, clearance, direction, color, theme, size, camera=None, flat=True):
     """A Tex beside anchor: direction is a key of DIRECTIONS (screen-wise: right/up = +X/+Z)."""
-    t = Tex(text, height=size, color=color, theme=theme, size_by="line")
+    t = Tex(text, height=size, color=color, theme=theme.graph, size_by="line")
     dx, dz = DIRECTIONS.get(direction, (1, 1))
     off = Vector((dx * (clearance + t.width / 2), 0, dz * (clearance + t.height / 2)))
     t.root.location = Vector(anchor) + off

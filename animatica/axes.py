@@ -91,7 +91,7 @@ class Axes(Mob):
                     self.ticks.append((tick, frac))
                     if numbers:
                         n = Tex(self._number_tex(t, number_format), height=number_size, size_by="line",
-                                color=number_color or theme.number_color or self.axis_colors[i], theme=theme)
+                                color=number_color or theme.number_color or self.axis_colors[i], theme=theme.graph)
                         n.root.location = c + self._number_offset(i, n)
                         if camera and self.dims == 3:
                             n.face_camera(camera, priority=1)
@@ -103,7 +103,7 @@ class Axes(Mob):
                 continue
             p = list(cross)
             p[i] = self.ranges[i][1]
-            lab = Tex(text, height=label_size, color=label_color or self.axis_colors[i], theme=theme,
+            lab = Tex(text, height=label_size, color=label_color or self.axis_colors[i], theme=theme.graph,
                       size_by="line")
             lab.root.location = Vector(self.c2l(*p)) + self._label_offset(i, lab)
             if camera and self.dims == 3:

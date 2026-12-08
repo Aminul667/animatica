@@ -1,5 +1,5 @@
 """The visual identity: change it here and every video follows."""
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 
 def rgba(c, a=1.0):
@@ -61,6 +61,10 @@ class Theme:
     stroke: float = 0.011         # default line radius (world units)
     tex_scale: float = 1.0        # multiplies every Tex height
     font: str = "libertine"       # key of FONTS (house style, option B)
+    # the lettering of graphs (axis numbers and labels, labels of points, vectors, lines, angles);
+    # None = the same as font. E.g. font="sans", graph_font="libertine": Fira Sans titles and cards,
+    # Libertine on the graph.
+    graph_font: str = None
     tip: str = "slim"             # axis/arrow tip style, one of TIPS
     number_size: float = 0.13     # axis numbers: line height (world units); Axes(number_size=) overrides
     label_size: float = 0.36      # axis labels (x, y, z): line height; Axes(label_size=) overrides
@@ -87,6 +91,13 @@ class Theme:
         named = dict(self.named, highlight=self.highlight_color)
         cols = "".join(rf"\definecolor{{{k}}}{{HTML}}{{{v.lstrip('#').upper()}}}" for k, v in named.items())
         return font + "\n" + r"\usepackage{xcolor}" + cols
+
+    @property
+    def graph(self):
+        """This theme with graph_font as its font: what graph lettering is written with."""
+        if not self.graph_font or self.graph_font == self.font:
+            return self
+        return replace(self, font=self.graph_font)
 
     @property
     def highlight_color(self):

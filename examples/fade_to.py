@@ -1,12 +1,13 @@
 """FadeTo: dim one thing to point at another, then bring it back (same numbers, two meanings).
 A dimmed Card keeps its fill solid; Tex.part finds digits in text as well as in maths.
+Two fonts: Fira Sans for the card (font="sans"), Libertine on the graph (graph_font="libertine").
 
     animatica fade_to.py -p
     animatica fade_to.py --at 3.4,5.3,6.8
 """
 from animatica import *  # noqa: F403
 
-DEFAULT.update(font="sans", background="#0E1216", bloom=0.6, vignette=1.0, floor=False)
+DEFAULT.update(font="sans", graph_font="libertine", background="#0E1216", bloom=0.6, vignette=1.0, floor=False)
 
 
 class FadeToDemo(Scene):
