@@ -25,6 +25,5 @@ class FreeVector(Scene):
         ghost2 = ax.vector(5, 3, start=(3, 0), color=CYAN)          # end is absolute: (3,0)+(2,3)
         self.add(ghost2)
         self.play(FadeTo(ghost2, 0.15), MoveTo(v, ax.c2p(5, 0.5)), duration=1.3)
-        self.play(FadeTo(ghost, 1), FadeTo(ghost2, 1), duration=0.5)
-        self.play(Indicate(ghost, scale=1.0), Indicate(ghost2, scale=1.0), Indicate(v, scale=1.0), duration=0.6)
+        self.play(FadeTo(ghost, 1), FadeTo(ghost2, 1), duration=0.5)            # all the same vector
         self.wait(0.5)
