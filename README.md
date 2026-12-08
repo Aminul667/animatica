@@ -201,6 +201,11 @@ Output: `media/<Scene>/<Scene>.blend`, `media/<Scene>/<quality>.mp4` (e.g. `1080
 
 In Blender's **Scripting** tab, end the script with `MyVideo().build()` to rebuild it live.
 
+**Projects with shared code.** A scene can import files next to it. For code shared by many folders
+(e.g. one look for every chapter of a course), put an empty `animatica.toml` in the project's root:
+the runner finds the nearest one above the scene and adds that folder to Python's path, so
+`from common.style import *` works from any chapter. See `examples/project/`.
+
 ## The look
 
 The default `Theme()` is the house look, **Jewel with glow**: white axes and text on near-black

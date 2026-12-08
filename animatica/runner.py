@@ -11,7 +11,24 @@ import traceback
 opts = json.loads(sys.argv[sys.argv.index("--") + 1])
 sys.path.insert(0, opts["package_root"])                   # so `from animatica import *` works
 script = os.path.abspath(opts["script"])
-sys.path.insert(0, os.path.dirname(script))                # so scripts can import their own helpers
+
+
+def project_root(start):
+    """The nearest folder at or above start holding an animatica.toml (a project's root), or None."""
+    d = start
+    while True:
+        if os.path.isfile(os.path.join(d, "animatica.toml")):
+            return d
+        up = os.path.dirname(d)
+        if up == d:
+            return None
+        d = up
+
+
+root = project_root(os.path.dirname(script))
+if root:
+    sys.path.insert(0, root)                               # so scripts can import the project's shared code
+sys.path.insert(0, os.path.dirname(script))                # so scripts can import their own helpers (first)
 
 from animatica import config, report  # noqa: E402
 from animatica.scene import Scene  # noqa: E402

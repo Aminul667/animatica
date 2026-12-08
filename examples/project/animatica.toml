@@ -1,0 +1,2 @@
+# Marks this folder as an animatica project root: the runner puts it on Python's path, so a scene
+# anywhere below can import shared code from here (e.g. `from common.look import *`).
