@@ -18,7 +18,7 @@ from .keys import key
 from .materials import make
 from .mob import Mob
 from .scene import _world
-from .shapes import Arrow
+from .lines import Arrow
 from .tex import Tex
 from .theme import DEFAULT
 

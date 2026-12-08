@@ -9,7 +9,7 @@ ax.vector, ax.guides), so they follow the axes when those move.
 import bpy
 from mathutils import Vector
 
-from .geometry import cone, rod
+from .geometry import rod
 from .keys import key
 from .materials import make
 from .mob import Mob
@@ -65,40 +65,6 @@ class Dot(Mob):
         key(self.ball, "scale", f1, (1, 1, 1), ease)
         if self.label:
             _fade_in(self.label, mid, f1, ease)
-        self._alpha = 1.0
-
-
-class Arrow(Mob):
-    def __init__(self, start, end, color=None, stroke=None, label=None, direction="ur", label_size=None,
-                 theme=DEFAULT, parent=None, camera=None, flat=True):
-        super().__init__("Arrow")
-        if parent is not None:
-            self.root.parent = parent
-        start, end = Vector(start), Vector(end)
-        self.color = color or theme.color(1)
-        stroke = stroke or theme.stroke * theme.plot_stroke
-        mat = make("Arrow", self.color, look=theme.look, glow=theme.plot_glow)
-        d = (end - start).normalized()
-        L = min(stroke * 14, (end - start).length * 0.35)
-        self.tip = self._add(cone("ArrowTip", end, d, stroke * 3.2, L), mat)
-        self.shaft = self._add(rod("ArrowShaft", start, end - d * L * 0.85, stroke), mat)
-        self.label = None
-        if label:
-            size = label_size or theme.label_size * 0.8
-            self.label = _label(self, label, end, 0.1, direction, self.color, theme, size, camera, flat)
-
-    def create(self, f0, f1, ease):
-        """The shaft grows from the start; the tip arrives with it."""
-        grow = f0 + max(2, round((f1 - f0) * 0.8))
-        self._visible(f0, True, [self.shaft])
-        key(self.shaft, "scale", f0, (1, 1, 0.001), ease)
-        key(self.shaft, "scale", grow, (1, 1, 1), ease)
-        tip_on = max(f0 + 1, grow - 3)
-        self._visible(tip_on, True, [self.tip])
-        key(self.tip, "scale", tip_on, (0.001,) * 3, "linear")
-        key(self.tip, "scale", grow, (1, 1, 1), ease)
-        if self.label:
-            _fade_in(self.label, grow, f1, ease)
         self._alpha = 1.0
 
 

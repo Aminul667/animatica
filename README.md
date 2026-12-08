@@ -80,6 +80,20 @@ self.play(Create(Note(eq.part("x^2"), "the height of each strip", direction="d")
 self.play(Indicate(eq.part("?")))                            # swells and flashes, then settles
 ```
 
+Lines, arrows, arcs and angles: each draws itself as one stroke (`Create`).
+
+```python
+A, B, C = Dot(pa, label="A"), Dot(pb, label="B"), Dot(pc, label="C")
+ab = Line(A, B)                                   # ends can be points or Dots; lines stay on moving Dots
+Arrow(p, q, tips="both")                          # double arrow; bend=50 for a curved one (+ bulges left)
+Arc(centre, 1.5, start=0, angle=120)              # counterclockwise from 0 degrees = right; tips= too
+Circle(centre, 1.5)
+Angle(C, A, B)                                    # the angle at A: an arc, or a small square at 90 degrees
+Angle(A, B, C, label=r"\theta")
+self.play(MoveTo(C, (-1.2, 0, 1.9)))              # the lines ending on C follow it
+```
+Only plain straight lines follow moving dots; arrows, bent lines and angle marks keep their shape.
+
 Numbers that change, and number lines:
 
 ```python
@@ -172,7 +186,8 @@ DEFAULT.update(highlight="pink")
 |---|---|
 | `scene.py` | `Scene` (timeline in seconds, `play`, `wait`, `at=`, `background=`, `mark`, `build`), `Camera` (`flat`, `orbit`, `frame`) |
 | `axes.py` | `Axes` (2D), `ThreeDAxes`, `NumberLine`, `Grid`, `c2p()` coordinate -> world position; per-axis `colors` |
-| `shapes.py` | `Dot`, `Arrow`, `DashedLine`, `Group` (also usable without axes) |
+| `shapes.py` | `Dot`, `DashedLine`, `Group` (also usable without axes) |
+| `lines.py` | `Line`, `Arrow` (tips, bend), `Arc`, `Circle`, `Angle`: strokes that draw themselves |
 | `regions.py` | `Area`, `Riemann`, `Polygon` (filled shapes with outlines; `Refine` splits rectangles) |
 | `surface.py` | `Surface`: `ax.surface(f)` |
 | `plot.py` | `Graph`: `ax.plot(f)`, `ax.plot_parametric(f)` |
