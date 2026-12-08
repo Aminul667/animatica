@@ -11,7 +11,7 @@ import bpy
 from mathutils import Vector
 
 from .keys import fcurves, key
-from .materials import make
+from .materials import blend_smoothly, make
 from .mob import Mob
 from .tex import ORIENT, _center_origin, _import_glyphs, _line_height, svg_for
 from .theme import DEFAULT
@@ -58,7 +58,7 @@ class Number(Mob):
         self.root.scale = (s, s, s)
         self.root.rotation_euler = ORIENT[orient]
         self.mat = make("Number", color or theme.text, look=theme.look, glow=theme.text_glow)
-        self.mat.surface_render_method = "BLENDED"       # smooth fades, not grainy half-alpha (like Tex)
+        blend_smoothly(self.mat)                         # always blended, like Tex
         self.mats.append(self.mat)
         self.slots = {}                  # (place, char) -> object
         self.state = {}                  # object -> (shown, x) as keyed so far

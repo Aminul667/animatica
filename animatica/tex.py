@@ -9,7 +9,7 @@ import tempfile
 import bpy
 from mathutils import Matrix, Vector
 
-from .materials import make
+from .materials import blend_smoothly, make
 from .mob import Mob
 from .theme import DEFAULT
 
@@ -228,8 +228,7 @@ class Tex(Mob):
             g.data.fill_mode = "BOTH"
             g.data.extrude = depth / s if depth else 0.0
             m = make(f"Tex.{i}", g.get("fill") or color or theme.text, look=theme.look, glow=theme.text_glow)
-            if hasattr(m, "surface_render_method"):
-                m.surface_render_method = "BLENDED"        # smooth fades, not grainy half-alpha
+            blend_smoothly(m)
             self._add(g, m)
             self.glyphs.append(g)
             self.glyph_mats.append(m)

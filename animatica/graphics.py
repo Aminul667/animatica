@@ -20,7 +20,7 @@ from mathutils import Vector
 
 from .animations import Animation
 from .keys import key, value_at
-from .materials import make, alpha_socket
+from .materials import alpha_socket, blend_smoothly, make
 from .mob import Mob
 from .theme import DEFAULT
 
@@ -51,8 +51,7 @@ def _hex_or_name(c, theme):
 def flat_material(name, color, opacity=1.0, theme=DEFAULT):
     """Unlit colour exactly as given (no glow), blended so it can be see-through and fade."""
     m = make(name, _hex_or_name(color, theme), look="flat", alpha=opacity)
-    if hasattr(m, "surface_render_method"):
-        m.surface_render_method = "BLENDED"
+    blend_smoothly(m)
     m["opacity"] = opacity
     return m
 

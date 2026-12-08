@@ -16,7 +16,7 @@ import bpy
 from mathutils import Vector
 
 from .keys import key
-from .materials import alpha_socket, make
+from .materials import alpha_socket, blend_smoothly, make
 from .mob import Mob
 
 FILL_Y, EDGE_Y = -0.004, -0.008      # depth in front of the grid and axes, behind curves (-0.01)
@@ -24,8 +24,7 @@ FILL_Y, EDGE_Y = -0.004, -0.008      # depth in front of the grid and axes, behi
 
 def _fill_material(name, color, theme, opacity):
     m = make(name, color, look=theme.look, glow=theme.plot_glow * 0.5, alpha=opacity)
-    if hasattr(m, "surface_render_method"):
-        m.surface_render_method = "BLENDED"
+    blend_smoothly(m)
     return m
 
 

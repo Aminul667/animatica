@@ -35,8 +35,20 @@ def make(name, color, look="flat", alpha=1.0, roughness=0.45, metallic=0.0, attr
             nt.links.new(at.outputs["Color"], b.inputs["Base Color"])
     b.inputs["Alpha"].default_value = alpha
     m.use_backface_culling = False
+    if alpha < 1.0:
+        blend_smoothly(m)
     return m
 
 
+def blend_smoothly(mat):
+    """See-through by true blending, not EEVEE's default dithering (which shows as grain while a
+    fade passes through half alpha)."""
+    if hasattr(mat, "surface_render_method"):
+        mat.surface_render_method = "BLENDED"
+
+
 def alpha_socket(mat):
+    """The material's alpha input. Every fade goes through here, so it also makes the material
+    blend smoothly."""
+    blend_smoothly(mat)
     return mat.node_tree.nodes["Principled BSDF"].inputs["Alpha"]

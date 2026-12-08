@@ -68,9 +68,6 @@ class FadeTo(Animation):
 
     def apply(self, scene, f0, f1):
         m = self.mob
-        for mat in m.mats:                       # smooth see-through, not grainy (dithered) half-alpha
-            if hasattr(mat, "surface_render_method"):
-                mat.surface_render_method = "BLENDED"
         m._fade(f0, m.alpha_now())
         m._fade(f1, self.value, ease=self.ease)
 

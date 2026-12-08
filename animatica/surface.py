@@ -11,7 +11,7 @@ import math
 import bpy
 
 from .keys import key
-from .materials import alpha_socket, make
+from .materials import alpha_socket, blend_smoothly, make
 from .mob import Mob
 from .theme import rgba
 
@@ -28,8 +28,7 @@ def _skin_material(name, color, theme, opacity):
     mr.inputs["To Max"].default_value = theme.surface_glow * 1.6
     nt.links.new(lw.outputs["Facing"], mr.inputs["Value"])
     nt.links.new(mr.outputs[0], b.inputs["Emission Strength"])
-    if hasattr(m, "surface_render_method"):
-        m.surface_render_method = "BLENDED"
+    blend_smoothly(m)
     m.use_backface_culling = False
     return m
 
