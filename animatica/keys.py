@@ -49,3 +49,11 @@ def value_at(owner, prop, frame):
         vals = [curves[i].evaluate(frame) if i in curves else current[i] for i in range(len(current))]
         return type(current)(vals) if hasattr(current, "copy") else tuple(vals)
     return curves[0].evaluate(frame)
+
+
+def hold(owner, prop, frame):
+    """Before re-animating an already keyed property from `frame`, hold its value up to the frame
+    before, so it does not drift from its last key over the gap (e.g. re-drawing a drawn arrow)."""
+    path = owner.path_from_id(prop)
+    if frame >= 1 and any(fc.data_path == path for fc in fcurves(owner.id_data)):
+        key(owner, prop, frame - 1, value_at(owner, prop, frame - 1), "step")

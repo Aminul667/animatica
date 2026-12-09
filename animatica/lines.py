@@ -15,7 +15,7 @@ import bpy
 from mathutils import Vector as V
 
 from .geometry import cone
-from .keys import key
+from .keys import key, hold
 from .materials import make, alpha_socket
 from .mob import Mob
 from .theme import DEFAULT
@@ -125,7 +125,11 @@ class Stroke(Mob):
         starts = [self.tip_start] + [h[1] for h in halos]
         ends = [self.tip_end] + [h[2] for h in halos]
         self._visible(f0, True, [o for o in self.parts if o.type == "CURVE"])
+        if self._alpha is not None and self._alpha != self.opacity:     # re-drawing a faded stroke
+            self._fade(max(0, f0 - 1), self._alpha, ease="step")
+            self._fade(f0, self.opacity, ease="step")
         for cu in curves:
+            hold(cu, "bevel_factor_end", f0)
             key(cu, "bevel_factor_end", f0, 0.0, ease)
             key(cu, "bevel_factor_end", grow, 1.0, ease)
         tips = [(t, f0) for t in starts] + [(t, max(f0 + 1, grow - 3)) for t in ends]
@@ -133,13 +137,15 @@ class Stroke(Mob):
             if tip is not None:
                 done = on + 3 if tip in starts else grow
                 self._visible(on, True, [tip])
+                hold(tip, "scale", f0)                                   # a re-draw starts tipless
+                key(tip, "scale", f0, (0.001,) * 3, "step")
                 key(tip, "scale", on, (0.001,) * 3, "linear")
                 key(tip, "scale", done, (1, 1, 1), ease)
         if self.label is not None:
             self.label._visible(grow, True)
             self.label._fade(grow, 0.0)
             self.label._fade(max(grow + 1, f1), 1.0, ease=ease)
-        self._alpha = 1.0
+        self._alpha = self.opacity
 
 
 class Line(Stroke):
