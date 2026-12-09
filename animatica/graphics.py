@@ -302,9 +302,20 @@ def _glyph_store(s):
     return body, awning, door
 
 
+def _glyph_worker(s):
+    """A worker in a hard hat, front view: helmet (dome and brim), face, shoulders."""
+    dome = [(0.0, 0.17 * s)] + [(0.27 * s * math.cos(math.pi * k / 16), 0.17 * s + 0.24 * s * math.sin(math.pi * k / 16))
+                                for k in range(17)]
+    brim = rounded_rect(0.66 * s, 0.08 * s, 0.04 * s, cy=0.15 * s)
+    face = circle(0.2 * s, cy=0.02 * s)
+    body = rounded_rect(0.74 * s, 0.4 * s, 0.17 * s, cy=-0.3 * s)
+    return dome, brim, face, body
+
+
 def icon(kind, radius=0.55, color="#262C36", ring="#3A4352", glyph="#EEF1F5", accent="#9DB0C8", depth=-0.3,
          theme=DEFAULT):
-    """A round map badge with a white glyph: kind 'home', 'store' or 'mailbox' (red flag by default).
+    """A round map badge with a white glyph: kind 'home', 'store', 'mailbox' (red flag by default) or
+    'worker' (a hard hat, amber by default).
     color: badge, ring: its rim, glyph: the drawing, accent: the store's awning (default glyph)."""
     pieces = [(circle(radius + 0.05), ring), (circle(radius), color)]
     s = radius * 1.05
@@ -318,8 +329,12 @@ def icon(kind, radius=0.55, color="#262C36", ring="#3A4352", glyph="#EEF1F5", ac
         post, box, slot, pole, banner = _glyph_mailbox(s)
         flag = accent if accent != "#9DB0C8" else "#EF476F"          # a red flag unless told otherwise
         pieces += [(post, glyph), (box, glyph), (slot, color), (pole, flag), (banner, flag)]
+    elif kind == "worker":
+        dome, brim, face, body = _glyph_worker(s)
+        hat = accent if accent != "#9DB0C8" else "#F2B544"            # a yellow hard hat unless told otherwise
+        pieces += [(body, glyph), (face, glyph), (dome, hat), (brim, hat)]
     else:
-        raise ValueError(f"unknown icon {kind!r}: 'home', 'store' or 'mailbox'")
+        raise ValueError(f"unknown icon {kind!r}: 'home', 'store', 'mailbox' or 'worker'")
     return Shape(pieces, depth=depth, name=kind.capitalize(), theme=theme)
 
 
@@ -336,6 +351,29 @@ def person(size=0.62, color="#EEF1F5", shadow=0.3, depth=-0.32, theme=DEFAULT):
     foot = [(x * 1.0, z * 0.32) for x, z in circle(0.26 * h)]  # a soft shadow under the feet
     pieces = [(foot, "#000000", shadow)] + [(p, color) for p in legs + arms + [body, head]]
     return Shape(pieces, depth=depth, name="Person", theme=theme)
+
+
+def _segment(a, b, w):
+    """A bar w wide from point a to point b."""
+    dx, dz = b[0] - a[0], b[1] - a[1]
+    L = math.hypot(dx, dz) or 1.0
+    px, pz = -dz / L * w / 2, dx / L * w / 2
+    return [(a[0] + px, a[1] + pz), (b[0] + px, b[1] + pz), (b[0] - px, b[1] - pz), (a[0] - px, a[1] - pz)]
+
+
+def crate(size=1.1, wood="#B7834B", frame="#8A5D31", seam="#6E4825", shadow=0.35, depth=-0.3, theme=DEFAULT):
+    """A wooden crate seen from above: a frame round a plank lid with a diagonal brace, and a soft
+    shadow. Its centre is its position; size: its width."""
+    h, f = size / 2, size * 0.1                                 # half width, frame width
+    i = h - f                                                   # half width of the lid inside the frame
+    lid = rounded_rect(2 * i, 2 * i, size * 0.02)
+    seams = [rounded_rect(2 * i, size * 0.025, 0.0, cy=y) for y in (-i / 3, i / 3)]   # three planks
+    brace = _segment((-i + f * 0.3, -i + f * 0.3), (i - f * 0.3, i - f * 0.3), f * 0.9)
+    pieces = [(rounded_rect(size * 1.04, size * 1.04, size * 0.08, cx=size * 0.05, cy=-size * 0.06), "#000000",
+               shadow),
+              (rounded_rect(size, size, size * 0.05), frame), (lid, wood)]
+    pieces += [(sm, seam) for sm in seams] + [(brace, frame)]
+    return Shape(pieces, depth=depth, name="Crate", theme=theme)
 
 
 class Pin(Shape):

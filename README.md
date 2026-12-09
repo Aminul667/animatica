@@ -137,6 +137,7 @@ Reshape(street, centre=(3, 0), size=(0.012, 9), color="#FFFFFF", glow=0.22)  # s
 g = Gauge(max=120, unit="km/h"); self.play(GaugeTo(g, 60))  # speedometer: needle and readout in step
 Compass(radius=1.6)                                     # N, E, S, W ring (examples/dashboard.py)
 icon("mailbox"); person(size=0.6)                       # map badge; a small 2D person, feet at its position
+icon("worker"); crate(1.1)                             # a worker in a hard hat; a wooden crate seen from above
 route = Path([p0, p1, p2, p3], color="#8FA0B4", stroke=0.025)   # a smooth winding path
 self.play(Walk(person, route, bob=0.03))                 # walks it at an even pace, drawing it in step
 d = LiveArrow(color="#2BD4EE")                           # an arrow whose ends follow moving things

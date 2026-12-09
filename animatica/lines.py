@@ -160,7 +160,8 @@ class Line(Stroke):
         L = chord.length
         arc = L if abs(bend) < 1e-6 else L * math.radians(abs(bend)) / (2 * math.sin(math.radians(abs(bend)) / 2))
         tl = min(stroke * 14, arc * 0.35)              # tip length (short arrows get short tips)
-        back = tl * 0.85                               # the shaft stops where a tip's cone begins
+        back = tl                                      # the shaft stops where a tip's cone begins, so a
+        self.back = back                               # see-through arrow shows no brighter overlap there
         if abs(bend) < 1e-6:
             d = chord.normalized()
             s = pa + d * back if tips in ("start", "both") else pa
@@ -447,7 +448,6 @@ class LiveArrow(Arrow):
         super().__init__((0, 0, 0), (self.L0, 0, 0), color=color, stroke=stroke, theme=theme, parent=parent,
                          glow=glow)
         self.tl = self.tip_end["length"]
-        self.back = self.tl * 0.85
         self._angle = None
 
     def set(self, frame, a, b):
