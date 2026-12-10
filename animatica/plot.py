@@ -5,6 +5,16 @@
     self.play(Create(g))                                # traces itself in, left to right
 
 The curve stays inside the axis ranges and breaks where f jumps (tan x) or is undefined (log x < 0).
+
+A graph that changes shape (a family of curves, a transformation):
+
+    g = ax.plot(lambda x: x**3 - 3*x, morph=True)       # one piece; hidden outside the axes window
+    self.play(MorphTo(g, lambda x: -x**3 + x), duration=2)
+
+Each point keeps its x and moves straight to its new height, so for curves linear in their
+parameters (y = ax³ + bx² + cx + d) every in-between frame is the exact in-between curve, in step
+with a Count of the parameters over the same time. The new curve must be defined over the whole x
+range (no jumps).
 """
 import math
 
@@ -12,7 +22,7 @@ import bpy
 from mathutils import Vector
 
 from .keys import key
-from .materials import make
+from .materials import blend_smoothly, make
 from .mob import Mob
 
 
@@ -62,6 +72,72 @@ class Graph(Mob):
             key(cu, "bevel_factor_end", e, 1.0, ease if last else "linear")
             done += L
         self._alpha = 1.0
+
+    # ------------------------------------------------------------ morphing (plot(..., morph=True))
+    def _make_morphable(self, xs, window):
+        """One unclipped piece: trace by x (not by length, which runs far outside the window), and
+        a material that hides whatever lies outside the axes window (lx0, lx1, lz0, lz1, local)."""
+        self.xs = xs
+        self.shape = None                     # the shape key currently shown (None = the basis)
+        for _, cu, _ in self.segments:
+            cu.bevel_factor_mapping_start = cu.bevel_factor_mapping_end = "RESOLUTION"
+        _clip_to(self.mat, self.axes.root, window)
+
+    def morph(self, fn, f0, f1, ease):
+        """Move every point to (x, fn(x)) between frames f0 and f1 (shape keys, keyed per frame)."""
+        from .scene import _progress
+        if not hasattr(self, "xs"):
+            raise ValueError("MorphTo needs a graph made with ax.plot(fn, morph=True)")
+        ob = self.segments[0][0]
+        if ob.data.shape_keys is None:
+            ob.shape_key_add(name="Basis", from_mix=False)
+        new = ob.shape_key_add(name=f"Morph{len(ob.data.shape_keys.key_blocks)}", from_mix=False)
+        for p, x in zip(new.data, self.xs):
+            y = _safe(fn, x)
+            if y is None:
+                raise ValueError(f"MorphTo: the new curve is undefined at x = {x:g}")
+            p.co = self.axes.c2l(x, y)
+        old = self.shape
+        for f in range(f0, f1 + 1):
+            t = _progress(f0, f1, ease, f)
+            key(new, "value", f, t, "linear")
+            if old is not None:
+                key(old, "value", f, 1.0 - t, "linear")
+        self.shape = new
+
+
+def _clip_to(mat, axes_root, window):
+    """Make the material see-through outside a rectangle of the axes' own space (x and z)."""
+    lx0, lx1, lz0, lz1 = window
+    nt = mat.node_tree
+    out = next(n for n in nt.nodes if n.type == "OUTPUT_MATERIAL")
+    bsdf = nt.nodes["Principled BSDF"]
+    tc = nt.nodes.new("ShaderNodeTexCoord")
+    tc.object = axes_root
+    sep = nt.nodes.new("ShaderNodeSeparateXYZ")
+    nt.links.new(tc.outputs["Object"], sep.inputs[0])
+    inside = None
+    for axis, lo, hi in (("X", lx0, lx1), ("Z", lz0, lz1)):
+        for op, edge in (("GREATER_THAN", lo), ("LESS_THAN", hi)):
+            m = nt.nodes.new("ShaderNodeMath")
+            m.operation = op
+            nt.links.new(sep.outputs[axis], m.inputs[0])
+            m.inputs[1].default_value = edge
+            if inside is None:
+                inside = m
+            else:
+                both = nt.nodes.new("ShaderNodeMath")
+                both.operation = "MULTIPLY"
+                nt.links.new(inside.outputs[0], both.inputs[0])
+                nt.links.new(m.outputs[0], both.inputs[1])
+                inside = both
+    clear = nt.nodes.new("ShaderNodeBsdfTransparent")
+    mix = nt.nodes.new("ShaderNodeMixShader")
+    nt.links.new(inside.outputs[0], mix.inputs["Fac"])
+    nt.links.new(clear.outputs[0], mix.inputs[1])
+    nt.links.new(bsdf.outputs[0], mix.inputs[2])
+    nt.links.new(mix.outputs[0], out.inputs["Surface"])
+    blend_smoothly(mat)
 
 
 def _segments(points, inside, jump):
@@ -122,10 +198,26 @@ def _safe(fn, *a):
     return v if all(math.isfinite(c) for c in v) else None
 
 
-def plot(axes, fn, x_range=None, color=None, stroke=None, samples=400):
-    """y = fn(x) on these axes (in the x-z plane for ThreeDAxes)."""
+def plot(axes, fn, x_range=None, color=None, stroke=None, samples=400, morph=False):
+    """y = fn(x) on these axes (in the x-z plane for ThreeDAxes). morph=True (2D axes): one piece
+    that MorphTo can reshape, cut off at the axes window by its material instead of clipped."""
     x0, x1 = (x_range or axes.ranges[0][:2])[:2]
     (y0, y1) = axes.ranges[1][:2] if axes.dims == 2 else axes.ranges[2][:2]
+    if morph:
+        if axes.dims != 2:
+            raise ValueError("morph=True needs 2D Axes")
+        xs = [x0 + (x1 - x0) * k / samples for k in range(samples + 1)]
+        pts = []
+        for x in xs:
+            y = _safe(fn, x)
+            if y is None:
+                raise ValueError(f"plot(morph=True): the curve is undefined at x = {x:g}")
+            pts.append(axes.c2l(x, y))
+        g = _make(axes, [pts], color, stroke)
+        (ax0, ax1), (ay0, ay1) = axes.ranges[0][:2], (y0, y1)
+        lo, hi = axes.c2l(ax0, ay0), axes.c2l(ax1, ay1)
+        g._make_morphable(xs, (lo[0], hi[0], lo[2], hi[2]))
+        return g
     pad = (y1 - y0) * 1e-3
     pts = []
     for k in range(samples + 1):

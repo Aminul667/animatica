@@ -236,6 +236,20 @@ class Count(Animation):
             n.set(f, self.to if f == f1 else a + (self.to - a) * p)
 
 
+class MorphTo(Animation):
+    """Reshape a graph made with ax.plot(f, morph=True) into y = fn(x): every point keeps its x and
+    moves to its new height, eased like Count, so sliders counted over the same time stay in step.
+        g = ax.plot(lambda x: x**3 - 3*x, morph=True)
+        self.play(MorphTo(g, lambda x: -x**3 + x), Count(a, -1), duration=2)"""
+
+    def __init__(self, graph, fn, **kw):
+        super().__init__(graph, **kw)
+        self.fn = fn
+
+    def apply(self, scene, f0, f1):
+        self.mob.morph(self.fn, f0, f1, self.ease)
+
+
 class MoveTo(Animation):
     """Move a mob so its position becomes point (world coordinates), e.g. a dot along a number line:
         self.play(MoveTo(dot, line.n2p(2.5)), Count(n, 2.5), duration=2)"""

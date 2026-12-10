@@ -180,10 +180,11 @@ class Axes(Mob):
         return d
 
     # ------------------------------------------------------------ curves
-    def plot(self, fn, x_range=None, color=None, stroke=None, samples=400):
-        """Graph of y = fn(x) (for ThreeDAxes: in the x-z plane). Returns a Graph; play Create(g)."""
+    def plot(self, fn, x_range=None, color=None, stroke=None, samples=400, morph=False):
+        """Graph of y = fn(x) (for ThreeDAxes: in the x-z plane). Returns a Graph; play Create(g).
+        morph=True: a graph MorphTo can reshape (see plot.py)."""
         from .plot import plot
-        return plot(self, fn, x_range, color, stroke, samples)
+        return plot(self, fn, x_range, color, stroke, samples, morph)
 
     def plot_parametric(self, fn, t_range=(0, 1), color=None, stroke=None, samples=400):
         """Curve fn(t) -> (x, y) or (x, y, z) in axis coordinates."""

@@ -35,5 +35,5 @@ if bpy is not None:
     from .linear import Plane, ApplyMatrix, MatrixTex  # noqa: F401
     from .animations import (Animation, Create, FadeIn, FadeOut, FadeTo, MoveCamera, OrbitCamera,  # noqa: F401
                              Write, LightUp, Transform, Refine, Indicate,
-                             Count, MoveTo, Tug, Walk, Track, HeadToTail)
+                             Count, MorphTo, MoveTo, Tug, Walk, Track, HeadToTail)
     from .scene import Scene, Camera  # noqa: F401
