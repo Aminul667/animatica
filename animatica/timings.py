@@ -25,19 +25,6 @@ MODELS = {"en": "small.en"}          # any other language: DEFAULT_MODEL
 DEFAULT_MODEL = "large-v3"
 
 
-def _cuda_dlls():
-    """On Windows the CUDA libraries from the nvidia-* pip packages are not on the search path."""
-    try:
-        import nvidia
-    except ImportError:
-        return
-    for root in nvidia.__path__:
-        for d in glob.glob(os.path.join(root, "*", "bin")):
-            os.environ["PATH"] = d + os.pathsep + os.environ.get("PATH", "")
-            if hasattr(os, "add_dll_directory"):
-                os.add_dll_directory(d)
-
-
 def _files(paths):
     out = []
     for p in paths:
@@ -106,7 +93,8 @@ def main(argv=None):
     except ImportError:
         sys.exit("animatica timings needs faster-whisper:\n    pip install faster-whisper\n"
                  "and for an NVIDIA GPU also:\n    pip install nvidia-cublas-cu12 \"nvidia-cudnn-cu12>=9,<10\"")
-    _cuda_dlls()
+    from .system import cuda_libraries
+    cuda_libraries()
     lang = None if args.lang == "auto" else args.lang
     model_name = args.model or MODELS.get(lang, DEFAULT_MODEL)
 

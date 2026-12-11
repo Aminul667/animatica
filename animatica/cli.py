@@ -12,20 +12,19 @@
     animatica timings voice.mp3           when each word is spoken (optional, needs faster-whisper)
 """
 import argparse
-import glob
 import json
 import os
 import re
-import shutil
 import subprocess
 import sys
 import time
 
+from . import system
 from .progress import Display, _fmt
 
 PACKAGE_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 RUNNER = os.path.join(os.path.dirname(os.path.abspath(__file__)), "runner.py")
-CONFIG = os.path.join(os.environ.get("APPDATA", os.path.expanduser("~")), "animatica", "config.json")
+CONFIG = system.config_path()
 
 
 def _load_config():
@@ -45,13 +44,8 @@ def find_blender(explicit=None):
     for c in candidates:
         if c and os.path.isfile(c):
             return c
-    found = []
-    for base in (os.environ.get("ProgramFiles", r"C:\Program Files"), os.environ.get("ProgramFiles(x86)", "")):
-        if base:
-            found += glob.glob(os.path.join(base, "Blender Foundation", "Blender*", "blender.exe"))
-    if found:
-        return sorted(found, key=_version_key)[-1]             # newest installed version
-    return shutil.which("blender")
+    found = system.blender_candidates()
+    return sorted(found, key=_version_key)[-1] if found else None      # newest installed version
 
 
 def main(argv=None):
@@ -160,7 +154,7 @@ def main(argv=None):
         sys.exit(code)
     if args.open and results:
         target = [r for r in results if r[0] != "blend"] or results
-        os.startfile(target[-1][1])
+        system.open_file(target[-1][1])
 
 
 if __name__ == "__main__":
