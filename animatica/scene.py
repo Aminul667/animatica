@@ -242,6 +242,9 @@ def _corners(mobs):
 
 
 class Scene:
+    voice = None     # optional voice-over for the video: an audio file, relative to the script
+                     # (`animatica ... --voice take.mp3` overrides it); None: a silent video
+
     def __init__(self, theme=DEFAULT, fps=None, resolution=None, engine="EEVEE"):
         """fps / resolution default to the chosen quality (-ql, -qp, -qm, -qh, -qk)."""
         q = config.preset()
@@ -333,11 +336,12 @@ class Scene:
         return self
 
     def output(self, media_dir, last_frame=False, at=None, video=True, keep_frames=False, force=False,
-               number=None):
+               number=None, voice=None):
         """Used by the `animatica` command. Writes into media/<name>/:
            <name>.blend, <name>_<quality>.mp4 (e.g. VectorMap_1080p24.mp4), stills/t03.50s.png
         name is the Scene's class name, after the script's number if it has one (p01_map.py -> 01_VectorMap),
         so the folders and videos of a numbered series sort in order.
+        voice: an audio file laid under the video from its first frame (stills ignore it).
         An output whose scene fingerprint matches its last render (and still exists) is skipped,
         unless force."""
         s = self.bscene
@@ -372,11 +376,14 @@ class Scene:
                 print("ANIMATICA_RESULT still", done, flush=True)
         elif video:
             mp4 = os.path.join(out, f"{name}_{q['name']}.mp4")
-            fp = fingerprint.scene_fingerprint(s, ("video",))
+            if voice and not os.path.isfile(voice):
+                raise FileNotFoundError(f"voice-over not found: {voice}")
+            stamp = (os.path.abspath(voice), os.path.getsize(voice), os.path.getmtime(voice)) if voice else ()
+            fp = fingerprint.scene_fingerprint(s, ("video", *stamp))
             if not force and not keep_frames and cache.fresh(mp4, fp):
                 print("ANIMATICA_SKIP video", mp4, flush=True)
             else:
-                render.video(s, mp4, keep_frames=keep_frames)
+                render.video(s, mp4, keep_frames=keep_frames, voice=voice)
                 cache.store(mp4, fp)
             print("ANIMATICA_RESULT video", mp4, flush=True)
 

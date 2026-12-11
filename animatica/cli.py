@@ -7,7 +7,9 @@
     animatica scene.py MyScene -p         open the result when finished
     animatica scene.py -a                 every scene in the file
     animatica scene.py MyScene --blend    only build media/MyScene/MyScene.blend (numbered script p01_x.py: media/01_MyScene/)
+    animatica scene.py MyScene --voice take.mp3   with this voice-over (default: the scene's `voice`)
     animatica --set-blender "C:/.../blender.exe"   remember which Blender to use
+    animatica timings voice.mp3           when each word is spoken (optional, needs faster-whisper)
 """
 import argparse
 import glob
@@ -53,6 +55,10 @@ def find_blender(explicit=None):
 
 
 def main(argv=None):
+    argv = sys.argv[1:] if argv is None else list(argv)
+    if argv[:1] == ["timings"]:                     # the optional voice-over timings command
+        from .timings import main as timings
+        return timings(argv[1:])
     p = argparse.ArgumentParser(prog="animatica", description="Render Animatica scenes with Blender.")
     p.add_argument("file", nargs="?", help="the scene script (.py)")
     p.add_argument("scenes", nargs="*", help="scene class name(s); optional if the file has one scene")
@@ -64,6 +70,7 @@ def main(argv=None):
     p.add_argument("-p", "--open", action="store_true", help="open the result when done")
     p.add_argument("-a", "--all", action="store_true", help="render every scene in the file")
     p.add_argument("--blend", action="store_true", help="only build the .blend file, no rendering")
+    p.add_argument("--voice", metavar="AUDIO", help="voice-over for the video (overrides the scene's `voice`)")
     p.add_argument("--keep-frames", action="store_true", help="keep the PNG frames of a video")
     p.add_argument("-f", "--force", action="store_true", help="render even if nothing changed since the last render")
     p.add_argument("--blender", help="path to blender.exe for this run")
@@ -102,6 +109,7 @@ def main(argv=None):
         "blend_only": args.blend,
         "keep_frames": args.keep_frames,
         "force": args.force,
+        "voice": os.path.abspath(args.voice) if args.voice else None,
     }
     cmd = [blender, "-b", "--factory-startup", "--python", RUNNER, "--", json.dumps(opts)]
     results, results_shown, log = [], [], []
@@ -121,6 +129,8 @@ def main(argv=None):
                 show.progress(int(done), int(total), unit)
             elif line.startswith("ANIMATICA built"):
                 show.line("  " + line[len("ANIMATICA built "):])
+            elif line.startswith("ANIMATICA_NOTE "):
+                show.line("  " + line[len("ANIMATICA_NOTE "):])
             elif line.startswith("ANIMATICA_SKIP "):
                 kind = line.split(" ", 2)[1]
                 show.line(f"  {kind}: unchanged since its last render, skipped (-f renders anyway)")

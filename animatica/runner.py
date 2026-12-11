@@ -69,8 +69,13 @@ for cls in chosen:
     try:
         report.stage(f"Building {cls.__name__}")
         scene = cls().build()
+        # the voice-over: --voice, else the scene's `voice` (a path relative to the script)
+        voice = opts.get("voice") or getattr(cls, "voice", None)
+        if voice and not os.path.isabs(voice):
+            voice = os.path.normpath(os.path.join(os.path.dirname(script), voice))
         scene.output(media, last_frame=opts["last_frame"], at=opts["at"], video=not opts["blend_only"],
-                     keep_frames=opts["keep_frames"], force=opts.get("force", False), number=number)
+                     keep_frames=opts["keep_frames"], force=opts.get("force", False), number=number,
+                     voice=voice)
     except Exception:
         traceback.print_exc()
         print(f"ANIMATICA_ERROR {cls.__name__} failed (see the traceback above)", flush=True)

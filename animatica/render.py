@@ -80,9 +80,11 @@ def stills(scene, frames, out_dir, fps):
     return paths
 
 
-def video(scene, mp4, keep_frames=False):
+def video(scene, mp4, keep_frames=False, voice=None):
     """Render frames to a temporary folder, join them into mp4, then delete the frames
-    (unless keep_frames, in which case they stay in <video>_frames next to the mp4)."""
+    (unless keep_frames, in which case they stay in <video>_frames next to the mp4).
+    voice: an audio file laid under the video from its first frame (AAC in the mp4). It is cut
+    off at the video's end; a note says so when it is longer."""
     if keep_frames:
         frames_dir = os.path.splitext(mp4)[0] + "_frames"
         os.makedirs(frames_dir, exist_ok=True)
@@ -115,6 +117,14 @@ def video(scene, mp4, keep_frames=False):
     for p in files[1:]:
         strip.elements.append(os.path.basename(p))
     st.frame_start, st.frame_end = 1, len(files)
+    if voice:
+        sound = strips.new_sound("voice", voice, channel=2, frame_start=1)
+        spare = (len(files) - sound.frame_final_duration) / st.render.fps
+        if spare < 0:
+            print(f"ANIMATICA_NOTE the voice-over is {-spare:.2f}s longer than the video; its end is cut off",
+                  flush=True)
+        else:
+            print(f"ANIMATICA_NOTE voice-over ends {spare:.2f}s before the video", flush=True)
     img = st.render.image_settings
     if hasattr(img, "media_type"):
         img.media_type = "VIDEO"
@@ -122,6 +132,10 @@ def video(scene, mp4, keep_frames=False):
     st.render.ffmpeg.format = "MPEG4"
     st.render.ffmpeg.codec = "H264"
     st.render.ffmpeg.constant_rate_factor = "HIGH"
+    if voice:
+        st.render.ffmpeg.audio_codec = "AAC"
+        st.render.ffmpeg.audio_bitrate = 192
+        st.render.ffmpeg.audio_mixrate = 48000
     st.render.use_sequencer = True
     st.render.use_file_extension = False
     st.render.filepath = mp4
