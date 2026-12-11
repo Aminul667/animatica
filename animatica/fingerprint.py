@@ -98,12 +98,30 @@ def _name(idb):
     return getattr(idb, "name", None)
 
 
+def _faces(mesh):
+    """The faces as vertex loops, independent of the order they are stored in: Blender's primitives
+    (the UV sphere of a Dot) do not always store their faces in the same order from run to run.
+    Each face starts at its smallest vertex index (keeping its winding); the faces are then sorted."""
+    n = len(mesh.polygons)
+    starts, totals = [0] * n, [0] * n
+    mesh.polygons.foreach_get("loop_start", starts)
+    mesh.polygons.foreach_get("loop_total", totals)
+    idx = [0] * len(mesh.loops)
+    mesh.loops.foreach_get("vertex_index", idx)
+    faces = []
+    for s, t in zip(starts, totals):
+        f = idx[s:s + t]
+        k = f.index(min(f))
+        faces.append(tuple(f[k:] + f[:k]))
+    return sorted(faces)
+
+
 def _geometry(h, data):
     if isinstance(data, bpy.types.Mesh):
         h.add("mesh")
         h.floats(data.vertices, "co", 3)
         h.add(len(data.polygons))
-        h.floats(data.loops, "vertex_index", 1)
+        h.add(_faces(data))
     elif isinstance(data, bpy.types.Curve):
         h.add("curve", data.dimensions, data.bevel_depth, data.bevel_resolution, data.extrude,
               data.bevel_factor_start, data.bevel_factor_end, data.fill_mode, data.resolution_u)

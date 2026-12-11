@@ -10,6 +10,7 @@
     animatica scene.py MyScene --voice take.mp3   with this voice-over (default: the scene's `voice`)
     animatica --set-blender "C:/.../blender.exe"   remember which Blender to use
     animatica timings voice.mp3           when each word is spoken (optional, needs faster-whisper)
+    animatica join p*.py -qh --fps 24     render the parts (if needed) and join them into one video
 """
 import argparse
 import json
@@ -48,11 +49,68 @@ def find_blender(explicit=None):
     return sorted(found, key=_version_key)[-1] if found else None      # newest installed version
 
 
+def run_blender(blender, script, opts, show=None):
+    """Run a Blender-side script in the background and draw its progress messages.
+    Returns (exit code, results, results to show, log lines, display). A failure is explained
+    on screen, with Blender's last lines unless it was a usage error (exit code 2)."""
+    cmd = [blender, "-b", "--factory-startup", "--python", script, "--", json.dumps(opts)]
+    results, results_shown, log = [], [], []
+    show = show or Display()
+    env = dict(os.environ, PYTHONUNBUFFERED="1")
+    show.stage("Starting Blender")
+    proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+                            encoding="utf-8", errors="replace", stdin=subprocess.DEVNULL, env=env)
+    try:
+        for line in proc.stdout:
+            line = line.rstrip()
+            log.append(line)
+            if line.startswith("ANIMATICA_STAGE "):
+                show.stage(line[len("ANIMATICA_STAGE "):])
+            elif line.startswith("ANIMATICA_PROGRESS "):
+                done, total, unit = line.split()[1:4]
+                show.progress(int(done), int(total), unit)
+            elif line.startswith("ANIMATICA built"):
+                show.line("  " + line[len("ANIMATICA built "):])
+            elif line.startswith("ANIMATICA_NOTE "):
+                show.line("  " + line[len("ANIMATICA_NOTE "):])
+            elif line.startswith("ANIMATICA_SKIP "):
+                kind = line.split(" ", 2)[1]
+                show.line(f"  {kind}: unchanged since its last render, skipped (-f renders anyway)")
+            elif line.startswith("ANIMATICA_RESULT"):
+                kind, path = line.split(" ", 2)[1:]
+                results.append((kind, path))
+                if kind != "blend":
+                    results_shown.append((kind, path))
+            elif line.startswith("ANIMATICA_ERROR"):
+                show.fail()
+                print("ERROR:", line[len("ANIMATICA_ERROR "):])
+    except KeyboardInterrupt:
+        proc.kill()
+        show.fail()
+        sys.exit("Stopped.")
+    code = proc.wait()
+    if code != 0:
+        show.fail()
+        if code != 2:                                   # 2 = a usage error already explained above
+            tail = [ln for ln in log if ln.strip() and not ln.startswith("ANIMATICA")][-25:]
+            print("\n--- Blender output (last lines) ---\n" + "\n".join(tail))
+    return code, results, results_shown, log, show
+
+
 def main(argv=None):
+    """The `animatica` command. Returns nothing: the console launcher would take a value as an error."""
+    render(argv)
+
+
+def render(argv=None):
+    """The command's work; returns the (kind, path) results shown, for `animatica join`."""
     argv = sys.argv[1:] if argv is None else list(argv)
     if argv[:1] == ["timings"]:                     # the optional voice-over timings command
         from .timings import main as timings
         return timings(argv[1:])
+    if argv[:1] == ["join"]:                        # parts -> one video
+        from .join import main as join
+        return join(argv[1:])
     p = argparse.ArgumentParser(prog="animatica", description="Render Animatica scenes with Blender.")
     p.add_argument("file", nargs="?", help="the scene script (.py)")
     p.add_argument("scenes", nargs="*", help="scene class name(s); optional if the file has one scene")
@@ -105,56 +163,18 @@ def main(argv=None):
         "force": args.force,
         "voice": os.path.abspath(args.voice) if args.voice else None,
     }
-    cmd = [blender, "-b", "--factory-startup", "--python", RUNNER, "--", json.dumps(opts)]
-    results, results_shown, log = [], [], []
-    show = Display()
-    env = dict(os.environ, PYTHONUNBUFFERED="1")
-    show.stage("Starting Blender")
-    proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
-                            encoding="utf-8", errors="replace", stdin=subprocess.DEVNULL, env=env)
-    try:
-        for line in proc.stdout:
-            line = line.rstrip()
-            log.append(line)
-            if line.startswith("ANIMATICA_STAGE "):
-                show.stage(line[len("ANIMATICA_STAGE "):])
-            elif line.startswith("ANIMATICA_PROGRESS "):
-                done, total, unit = line.split()[1:4]
-                show.progress(int(done), int(total), unit)
-            elif line.startswith("ANIMATICA built"):
-                show.line("  " + line[len("ANIMATICA built "):])
-            elif line.startswith("ANIMATICA_NOTE "):
-                show.line("  " + line[len("ANIMATICA_NOTE "):])
-            elif line.startswith("ANIMATICA_SKIP "):
-                kind = line.split(" ", 2)[1]
-                show.line(f"  {kind}: unchanged since its last render, skipped (-f renders anyway)")
-            elif line.startswith("ANIMATICA_RESULT"):
-                kind, path = line.split(" ", 2)[1:]
-                results.append((kind, path))
-                if kind != "blend":
-                    results_shown.append((kind, path))
-            elif line.startswith("ANIMATICA_ERROR"):
-                show.fail()
-                print("ERROR:", line[len("ANIMATICA_ERROR "):])
-    except KeyboardInterrupt:
-        proc.kill()
-        show.fail()
-        sys.exit("Stopped.")
-    code = proc.wait()
+    code, results, results_shown, _, show = run_blender(blender, RUNNER, opts)
     if code == 0:
         show.done()
         for kind, path in results_shown:
             print(f"{kind}: {path}")
         print(f"Done in {_fmt(time.time() - show.t_start)}")
     else:
-        show.fail()
-        if code != 2:                                   # 2 = a usage error already explained above
-            tail = [ln for ln in log if ln.strip() and not ln.startswith("ANIMATICA")][-25:]
-            print("\n--- Blender output (last lines) ---\n" + "\n".join(tail))
         sys.exit(code)
     if args.open and results:
         target = [r for r in results if r[0] != "blend"] or results
         system.open_file(target[-1][1])
+    return results_shown
 
 
 if __name__ == "__main__":

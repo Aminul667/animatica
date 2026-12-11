@@ -28,6 +28,7 @@ animatica first.py -qh -p      1080p
 - Flat graphics for explainer scenes: icons, cards, maps, paths.
 - A timeline in seconds, with exact timestamps for syncing to a voice-over.
 - A voice-over under the video, and optional word timings to time the animation to it.
+- Parts of a long video joined into one, with a YouTube chapter list (`animatica join`).
 - Everything is ordinary Blender keyframes: open the `.blend` and edit by hand.
 
 ## Install
@@ -50,7 +51,7 @@ Step by step, with checks and troubleshooting: [docs/installation.md](docs/insta
 | [Getting started](docs/getting-started.md) | a first scene, rendering, time, projects |
 | [Features](docs/features.md) | everything it can draw and animate, with code; the look; the modules |
 | [Voice-over](docs/voice-over.md) | a recording under the video; timing the animation to it |
-| [Command line](docs/cli.md) | every option of `animatica` and `animatica timings` |
+| [Command line](docs/cli.md) | every option of `animatica`, `animatica timings` and `animatica join` |
 
 `examples/` holds a small scene for each feature.
 

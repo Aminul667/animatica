@@ -88,3 +88,46 @@ When each word of a voice-over is spoken. Optional: needs `pip install animatica
 
 Writes `<name>.words.txt` (sentences with start times) and `<name>.words.json` (every word with its
 start and end) next to each recording.
+
+## `animatica join`
+
+Joins parts into one video: renders the part scripts first where needed, then puts them end to end,
+each with its own sound.
+
+```
+animatica join p*.py -qh --fps 24                  render the parts (if needed) and join them
+animatica join p*.py -qh --fps 24 -o section.mp4   ... into this file
+animatica join media/ -qh --fps 24                 join part videos already rendered
+animatica join a.mp4 b.mp4 -o both.mp4             join these videos
+```
+
+| Option | What |
+|---|---|
+| `PARTS ...` | part scripts (`.py`), videos (`.mp4`) or folders of videos, in order. A pattern like `p*.py` is sorted by name, so `p01`, `p02`, ... play in order |
+| `-o FILE` | the joined video (default: `media/<folder>_<quality>.mp4`) |
+| `-q`, `--fps` | the quality of every part, as for rendering |
+| `-f`, `--force` | render every part again, and join again |
+| `-p` | open the joined video when done |
+| `--blender PATH` | use this `blender.exe` |
+
+- **Scripts render first**, the usual way: a part that has not changed since its last render is not
+  rendered again. So after fixing one part, only that part renders, then the join runs again.
+- **All parts must have the same size and frame rate** (render them with the same `-q`/`--fps`); join
+  stops with a message if they differ.
+- **A folder** gives every video of that quality inside it (e.g. `*_1080p24.mp4`), sorted by name.
+- If nothing changed since the last join, it is skipped (`-f` joins anyway).
+- The video is re-encoded once (H.264 + AAC, by Blender's built-in FFmpeg); it takes minutes, not a
+  re-render.
+
+Next to the joined video, `<name>.chapters.txt` lists where each part starts, ready to paste into a
+YouTube description:
+
+```
+0:00 What a cubic is
+0:34 The sign of a decides the ends
+1:25 Roots, and the four-step method
+```
+
+A chapter's title comes from the part script's docstring (`"""... part 2: The sign of a decides the
+ends. ..."""`, the text after `part N:` up to the first full stop), else from the file name. The
+example in `examples/join/` joins two tiny parts: `animatica join p*.py -ql -p`.
