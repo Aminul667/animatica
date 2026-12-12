@@ -2,7 +2,7 @@
 New ones get added here when a video needs them."""
 import math
 import bpy
-from mathutils import Vector
+from mathutils import Matrix, Vector
 
 from .keys import key, value_at
 
@@ -175,7 +175,7 @@ class LightUp(Animation):
 class Indicate(Animation):
     """Draw the eye to a term: it swells a little and flashes in the highlight colour, then settles.
         self.play(Indicate(eq.part("?")), duration=1)
-    Works on a Tex, a part of one (Tex.part), or any mob (which then just swells).
+    Works on a Tex, a part of one (Tex.part), or any mob (which then just swells, about its own centre).
     scale: how much it grows; color: the flash colour (default: the theme's highlight)."""
 
     def __init__(self, target, scale=1.2, color=None, **kw):
@@ -187,12 +187,27 @@ class Indicate(Animation):
         t = self.mob
         peak = f0 + max(1, round((f1 - f0) * 0.4))
         glyphs = getattr(t, "glyphs", None)
-        if not glyphs:                                       # any mob: swell the whole thing
-            s = t.root.scale.copy()
-            key(t.root, "scale", f0, s, "smooth")
-            key(t.root, "scale", peak, s * self.k, "smooth")
-            key(t.root, "scale", f1, s, "smooth")
-            t.root.scale = s
+        if not glyphs:                                       # any mob: swell the whole thing about its centre
+            r = t.root
+            s = value_at(r, "scale", f0)
+            loc = value_at(r, "location", f0)
+            # the centre of its parts, in the root's own space: a mob built in world coordinates (an
+            # Arrow, a Line) has its root at the world origin, and scaling about that throws it off
+            bpy.context.view_layer.update()
+            inv = r.matrix_world.inverted()
+            pts = [inv @ (p.matrix_world @ Vector(c)) for p in t.parts if getattr(p, "bound_box", None)
+                   for c in p.bound_box]
+            centre = (Vector(map(min, *pts)) + Vector(map(max, *pts))) / 2 if pts else Vector()
+            # where the root goes at the peak so the centre stays put: loc + R·S·c = loc' + R·(kS)·c
+            rs = r.rotation_euler.to_matrix() @ Matrix.Diagonal(s)
+            grown = loc - (self.k - 1) * (rs @ centre)
+            key(r, "scale", f0, s, "smooth")
+            key(r, "scale", peak, s * self.k, "smooth")
+            key(r, "scale", f1, s, "smooth")
+            key(r, "location", f0, loc, "smooth")
+            key(r, "location", peak, grown, "smooth")
+            key(r, "location", f1, loc, "smooth")
+            r.scale, r.location = s, loc
             return
         theme = getattr(getattr(t, "tex", t), "theme", DEFAULT)
         flash = rgba(self.color or theme.highlight_color)
