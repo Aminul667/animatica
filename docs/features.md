@@ -206,6 +206,18 @@ DEFAULT.update(font="sans", graph_font="libertine")   # Fira Sans text, Libertin
 
 `examples/plain.py` shows the default look, `examples/showcase.py` the glowing one.
 
+### Picture size
+
+Videos are 16:9 at the size the quality sets (`-ql` 480p ... `-qk` 2160p). A scene can have a size
+of its own instead, e.g. a square logo or a YouTube banner:
+
+```python
+class Logo(Scene):
+    resolution = (800, 800)      # pixels; -q then sets only the frame rate and samples
+```
+
+The output is named by its pixels (`media/Logo/Logo_800x800.mp4`). See `examples/square.py`.
+
 ## Contents
 
 | Module | What |

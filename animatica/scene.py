@@ -242,6 +242,8 @@ def _corners(mobs):
 
 
 class Scene:
+    resolution = None  # (width, height) in pixels instead of the quality's 16:9 size, e.g. (800, 800)
+                       # for a square logo; the quality then sets only the frame rate and samples
     voice = None     # optional voice-over for the video: an audio file, relative to the script
                      # (`animatica ... --voice take.mp3` overrides it); None: a silent video
 
@@ -249,7 +251,8 @@ class Scene:
         """fps / resolution default to the chosen quality (-ql, -qp, -qm, -qh, -qk)."""
         q = config.preset()
         fps = fps or q["fps"]
-        resolution = resolution or q["resolution"]
+        self._resolution = resolution or type(self).resolution          # a size of the scene's own, or None
+        resolution = self._resolution or q["resolution"]
         self.theme, self.fps, self.engine = theme, fps, engine
         self._clear()
         s = self.bscene = bpy.context.scene
@@ -347,6 +350,8 @@ class Scene:
         s = self.bscene
         name = type(self).__name__ if number is None else f"{number}_{type(self).__name__}"
         q = config.preset()
+        if self._resolution:                               # the scene's own size, named by its pixels
+            q = dict(q, resolution=tuple(self._resolution), name=f"{self._resolution[0]}x{self._resolution[1]}")
         out = os.path.join(media_dir, name)
         os.makedirs(out, exist_ok=True)
         render.configure(s, self.engine, q)
