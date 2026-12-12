@@ -68,8 +68,8 @@ The scene lasts until its last animation (plus any `wait`).
 
 A file can hold several scenes; name the one to render (`animatica file.py MyScene`) or render them
 all (`-a`). For a video in parts, number the files: `p01_intro.py`, `p02_rules.py`, ... Their outputs
-are numbered too (`media/01_Intro/01_Intro_1080p24.mp4`), so they sort in order. `animatica join
-p*.py -qh --fps 24` renders them (where needed) and joins them into one video with a chapter list
+are numbered too (`media/01_Intro/01_Intro_1080p24.mp4`), so they sort in order. Once they are
+rendered, `animatica join p*.py -qh --fps 24` joins them into one video with a chapter list
 ([cli.md](cli.md#animatica-join)).
 
 ## A project with shared code

@@ -91,13 +91,13 @@ start and end) next to each recording.
 
 ## `animatica join`
 
-Joins parts into one video: renders the part scripts first where needed, then puts them end to end,
-each with its own sound.
+Joins rendered parts into one video, end to end, each with its own sound. It never renders: render
+the parts first (`animatica p01_intro.py -qh --fps 24`, ...), then join.
 
 ```
-animatica join p*.py -qh --fps 24                  render the parts (if needed) and join them
+animatica join p*.py -qh --fps 24                  join the 1080p24 videos of these parts
 animatica join p*.py -qh --fps 24 -o section.mp4   ... into this file
-animatica join media/ -qh --fps 24                 join part videos already rendered
+animatica join media/ -qh --fps 24                 join every 1080p24 video in the folder
 animatica join a.mp4 b.mp4 -o both.mp4             join these videos
 ```
 
@@ -105,13 +105,15 @@ animatica join a.mp4 b.mp4 -o both.mp4             join these videos
 |---|---|
 | `PARTS ...` | part scripts (`.py`), videos (`.mp4`) or folders of videos, in order. A pattern like `p*.py` is sorted by name, so `p01`, `p02`, ... play in order |
 | `-o FILE` | the joined video (default: `media/<folder>_<quality>.mp4`) |
-| `-q`, `--fps` | the quality of every part, as for rendering |
-| `-f`, `--force` | render every part again, and join again |
+| `-q`, `--fps` | which rendered videos to join (e.g. `-qh --fps 24` → `*_1080p24.mp4`) |
+| `-f`, `--force` | join again even if no part has changed |
 | `-p` | open the joined video when done |
 | `--blender PATH` | use this `blender.exe` |
 
-- **Scripts render first**, the usual way: a part that has not changed since its last render is not
-  rendered again. So after fixing one part, only that part renders, then the join runs again.
+- **A script stands for its rendered video** at that quality (`media/01_Intro/01_Intro_1080p24.mp4`
+  next to it) and gives the part's chapter title. If any part has no video yet, join lists the
+  render commands needed and stops without joining. After fixing one part, render that part again,
+  then join again.
 - **All parts must have the same size and frame rate** (render them with the same `-q`/`--fps`); join
   stops with a message if they differ.
 - **A folder** gives every video of that quality inside it (e.g. `*_1080p24.mp4`), sorted by name.
