@@ -172,6 +172,20 @@ class LightUp(Animation):
         tex._alpha = 1.0
 
 
+def _in_root(obj, root, frame):
+    """obj's transform in root's own space at frame, from the keyed values (None if root is not
+    an ancestor of obj)."""
+    m = Matrix.Identity(4)
+    o = obj
+    while o is not None and o != root:
+        basis = Matrix.LocRotScale(Vector(value_at(o, "location", frame)),
+                                   o.rotation_euler.__class__(value_at(o, "rotation_euler", frame)),
+                                   Vector(value_at(o, "scale", frame)))
+        m = o.matrix_parent_inverse @ basis @ m
+        o = o.parent
+    return m if o == root else None
+
+
 class Indicate(Animation):
     """Draw the eye to a term: it swells a little and flashes in the highlight colour, then settles.
         self.play(Indicate(eq.part("?")), duration=1)
@@ -192,11 +206,14 @@ class Indicate(Animation):
             s = value_at(r, "scale", f0)
             loc = value_at(r, "location", f0)
             # the centre of its parts, in the root's own space: a mob built in world coordinates (an
-            # Arrow, a Line) has its root at the world origin, and scaling about that throws it off
-            bpy.context.view_layer.update()
-            inv = r.matrix_world.inverted()
-            pts = [inv @ (p.matrix_world @ Vector(c)) for p in t.parts if getattr(p, "bound_box", None)
-                   for c in p.bound_box]
+            # Arrow, a Line) has its root at the world origin, and scaling about that throws it off.
+            # Built from the keyed transforms at f0, not matrix_world: Blender leaves that stale for
+            # an object hidden at the current frame (a Dot just popped in), which threw the dot off
+            pts = []
+            for p in t.parts:
+                m = _in_root(p, r, f0)
+                if m is not None and getattr(p, "bound_box", None):
+                    pts += [m @ Vector(c) for c in p.bound_box]
             centre = (Vector(map(min, *pts)) + Vector(map(max, *pts))) / 2 if pts else Vector()
             # where the root goes at the peak so the centre stays put: loc + R·S·c = loc' + R·(kS)·c
             rs = r.rotation_euler.to_matrix() @ Matrix.Diagonal(s)
