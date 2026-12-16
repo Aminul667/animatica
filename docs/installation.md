@@ -25,7 +25,7 @@ operating-system code is kept in one module (`animatica/system.py`) for that.
 Install Python 3.10 or newer, then animatica:
 
 ```
-pip install animatica                  # once it is published
+pip install animatica                  # from PyPI
 pip install -e path/to/animatica       # from a copy of the repository (changes take effect at once)
 ```
 

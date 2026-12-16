@@ -1,5 +1,5 @@
 [build-system]
-requires = ["setuptools>=61"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -8,6 +8,20 @@ version = "0.1.0"
 description = "Scripted maths and explainer videos in Blender: write a scene in Python, render an MP4"
 readme = "README.md"
 requires-python = ">=3.10"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "Md Aminul Islam" }]
+keywords = ["blender", "animation", "maths", "math", "video", "education", "latex"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Education",
+    "Intended Audience :: Science/Research",
+    "Operating System :: Microsoft :: Windows",
+    "Programming Language :: Python :: 3",
+    "Topic :: Multimedia :: Graphics :: 3D Rendering",
+    "Topic :: Multimedia :: Video",
+    "Topic :: Scientific/Engineering :: Mathematics",
+]
 # The `animatica` command itself needs only the standard library. Scenes run inside Blender's own
 # Python, and Tex needs a LaTeX distribution: neither can be installed by pip (see docs/installation.md).
 dependencies = []
@@ -17,6 +31,11 @@ dependencies = []
 timings = ["faster-whisper>=1.1"]
 # the same, on an NVIDIA GPU
 timings-gpu = ["faster-whisper>=1.1", "nvidia-cublas-cu12", "nvidia-cudnn-cu12>=9,<10"]
+
+[project.urls]
+Homepage = "https://github.com/Aminul667/animatica"
+Documentation = "https://github.com/Aminul667/animatica/tree/main/docs"
+Issues = "https://github.com/Aminul667/animatica/issues"
 
 [project.scripts]
 animatica = "animatica.cli:main"

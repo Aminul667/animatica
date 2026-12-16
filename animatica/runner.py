@@ -10,7 +10,21 @@ import sys
 import traceback
 
 opts = json.loads(sys.argv[sys.argv.index("--") + 1])
-sys.path.insert(0, opts["package_root"])                   # so `from animatica import *` works
+
+
+def _load_animatica(root):
+    """Import the animatica package from root by its own folder only, so `from animatica import *`
+    works. Putting root on the path would not do: after `pip install`, root is the user's
+    site-packages, and Blender's Python would then pick up that Python's packages (numpy, ...)."""
+    pkg = os.path.join(root, "animatica")
+    spec = importlib.util.spec_from_file_location("animatica", os.path.join(pkg, "__init__.py"),
+                                                  submodule_search_locations=[pkg])
+    module = importlib.util.module_from_spec(spec)
+    sys.modules["animatica"] = module
+    spec.loader.exec_module(module)
+
+
+_load_animatica(opts["package_root"])
 script = os.path.abspath(opts["script"])
 
 

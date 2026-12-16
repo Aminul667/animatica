@@ -3,3 +3,5 @@ __pycache__/
 media/
 *.blend1
 *.egg-info/
+dist/
+build/

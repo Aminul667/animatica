@@ -37,26 +37,31 @@ animatica needs **Python 3.10+**, **Blender 5.x** and a **LaTeX distribution** (
 with `dvisvgm`. Windows for now; Mac and Linux are planned.
 
 ```
-pip install -e path/to/animatica              # from a copy of the repository
-pip install -e "path/to/animatica[timings]"   # with the optional voice-over timings
+pip install animatica                  # the package and the `animatica` command
+pip install "animatica[timings]"       # with the optional voice-over timings
+pip install -e path/to/animatica       # or from a copy of the repository, to work on it
 ```
 
-Step by step, with checks and troubleshooting: [docs/installation.md](docs/installation.md).
+Step by step, with checks and troubleshooting: [docs/installation.md](https://github.com/Aminul667/animatica/blob/main/docs/installation.md).
 
 ## Documentation
 
 | Page | For |
 |---|---|
-| [Installation](docs/installation.md) | Python, Blender, LaTeX, the optional extras |
-| [Getting started](docs/getting-started.md) | a first scene, rendering, time, projects |
-| [Features](docs/features.md) | everything it can draw and animate, with code; the look; the modules |
-| [Voice-over](docs/voice-over.md) | a recording under the video; timing the animation to it |
-| [Command line](docs/cli.md) | every option of `animatica`, `animatica timings` and `animatica join` |
+| [Installation](https://github.com/Aminul667/animatica/blob/main/docs/installation.md) | Python, Blender, LaTeX, the optional extras |
+| [Getting started](https://github.com/Aminul667/animatica/blob/main/docs/getting-started.md) | a first scene, rendering, time, projects |
+| [Features](https://github.com/Aminul667/animatica/blob/main/docs/features.md) | everything it can draw and animate, with code; the look; the modules |
+| [Voice-over](https://github.com/Aminul667/animatica/blob/main/docs/voice-over.md) | a recording under the video; timing the animation to it |
+| [Command line](https://github.com/Aminul667/animatica/blob/main/docs/cli.md) | every option of `animatica`, `animatica timings` and `animatica join` |
 
-`examples/` holds a small scene for each feature.
+[`examples/`](https://github.com/Aminul667/animatica/tree/main/examples) holds a small scene for each feature.
 
 ## Conventions
 
 - World Z is up. 2D content lives in the XZ plane; the default camera looks along +Y at it.
 - Everything animated is ordinary keyframes: open `media/<Scene>/<Scene>.blend` and scrub or edit by hand.
 - Visual tests: `examples/` (render with `animatica <file> -a -s` after changes and compare).
+
+## Licence
+
+MIT: see [LICENSE](https://github.com/Aminul667/animatica/blob/main/LICENSE).
